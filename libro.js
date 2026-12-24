@@ -486,9 +486,9 @@ for(const d of $('storia').querySelectorAll('details'))d.addEventListener('toggl
 $('logo').onclick=()=>{const o=$('storia').hidden;menu(false);pannello('storia','logo',o)};
 /* la tesi: le pagine si caricano solo quando si apre il lettore */
 function tesi(o){const t=$('tesi');if(o&&!t.querySelector('img')){const f=document.createDocumentFragment();
-    for(let i=1;i<=39;i++){const m=new Image();m.loading=i<3?'eager':'lazy';m.width=i===1?1000:1900;m.height=i===1?1414:1344;m.alt=i===1?'Tesi, frontespizio':'Tesi, tavola '+i;m.src='tesi/'+String(i).padStart(2,'0')+'.webp';f.append(m)}t.querySelector('div').append(f)}
+    for(let i=1;i<=39;i++){const m=new Image();m.loading=i<3?'eager':'lazy';m.width=i%38===1?1000:1900;m.height=i%38===1?1414:1344;m.alt=i===1?'Tesi, frontespizio':'Tesi, tavola '+i+(i>5&&i<35||i===39?', contenuto riservato':'');m.src='tesi/'+String(i).padStart(2,'0')+'.webp';f.append(m)}t.querySelector('div').append(f)}
   t.hidden=!o;if(o){t.scrollTop=0;$('chiudi').focus({preventScroll:true})}else $('logo').focus({preventScroll:true})}
-$('chiudi').onclick=()=>tesi(false);
+$('leggi').onclick=()=>tesi(true);$('chiudi').onclick=()=>tesi(false);
 let capovolto=false;
 function voce(i,n,lato,id,k){const b=document.createElement('button');b.innerHTML='<span></span><span></span>';b.children[0].textContent=n;b.children[1].textContent=lato?'':(i===1?'':i);
   b.onclick=()=>{menu(false);const testo=!lato;
