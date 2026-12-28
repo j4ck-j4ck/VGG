@@ -499,10 +499,14 @@ function chiudi(dt){const fermo=st.t.every(t=>t===0||t===1);if(fermo)st.rig.fill
 const nomi=[[1,'Introduzione'],[2,'Tra gli Hac'],[5,'Gli Emangloni'],[14,'La tribù degli Aravì'],[14,'Gli Omobolli'],[15,'Gli Orbusi'],[16,'In Langhedina'],[17,'Gli Omanvusi'],[17,'Le Ecoravette'],[17,'I Rocodi e i Nijidui'],[18,'Gli Arnadisi'],[18,'I Garinaveti'],[18,'I Bordeti'],[19,'I Mirni'],[19,'Mazaniti e Hulaburi'],[19,'Gli Ossopeti'],[20,'I Baulari'],[20,'I Palan'],[20,'I Vibri'],[20,'I Mastadar'],[20,'I Kalaki'],[20,'Gli Arpedri'],[21,'I Nan'],[21,'Nella penisola Assulina'],[22,'Gli Ecaliti'],[22,'Gli Urgugli'],[22,'Gli Halalà'],[22,'I Cordobi'],[23,'I Gauri'],[26,'I Nonesi e gli Oliaberi'],[26,'Murni ed Eglambi'],[27,'Gli Hiviniziki'],[29,'Dovobo, imperatore di Gran Garabagna']];
 const nomiG=[[7,'Gli Epalusi'],[11,'Nel Paese di Hebboria'],[16,'La Gabedra'],[18,'I Gulari'],[22,'I Cordobi'],[28,'La diarrea degli Urgugli']];
 /* ogni fascia porta il nome del primo popolo che vi si incontra */
-const POPOLI=['Gli Hac','Gli Aravì','Gli Arnadisi','I Nonesi'];
+/* al tocco il comando si accende di rosso, poi torna com'era */
+{let acceso=null,via=0;const spegni=()=>{if(acceso)acceso.classList.remove('tocco');acceso=null};
+ addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;clearTimeout(via);spegni();const b=e.target.closest&&e.target.closest('button,summary,a');if(b&&!b.disabled){acceso=b;b.classList.add('tocco')}},true);
+ addEventListener('pointerup',()=>{clearTimeout(via);via=setTimeout(spegni,220)},true);addEventListener('pointercancel',spegni,true)}
+const FASCE=['1° parallelo','2° parallelo','3° parallelo','4° parallelo'];
 function scritta(){
   const p=st.pos,F=st.modo==='testo'?19:18;
-  if(st.modo==='mappa'){const a=st.ta,b=st.tb;return a===0&&b===3?'Foglio intero':(a===b?POPOLI[a]+', ':(stretto()?'Pagine ':'Atlante, pagine '))+`${2+a*8}–${9+b*8}`}
+  if(st.modo==='mappa'){const a=st.ta,b=st.tb;return a===0&&b===3?'Foglio intero':(a===b?FASCE[a]+', ':(stretto()?'Pagine ':'Atlante, pagine '))+`${2+a*8}–${9+b*8}`}
   if(!p)return'Copertina'; if(p===F)return'Quarta di copertina';
   if(st.modo==='testo'){const h=2*p-2;return h===0?'Introduzione':h===34?'Colophon':`Pagine ${h}–${h+1}`}
   return`Suminagashi, ${p} di 17`;

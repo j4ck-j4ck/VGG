@@ -91,6 +91,11 @@ body:has(.pannello:not([hidden])) :is(.menu,#aiuto):not(.pannello,:has([aria-exp
  #passi{bottom:8px}#passi button{min-height:38px}#storia{left:66px;top:8px;max-height:calc(100vh - 16px)}#indice{right:64px;top:8px;max-height:calc(100vh - 16px)}#aiuto{bottom:60px}
 }
 @media(max-height:372px){#vista{max-height:calc(100vh - 66px);overflow-y:auto;scrollbar-width:none}}
+/* al tocco: rosso d'accento al posto dell'azzurro del telefono */
+*{-webkit-tap-highlight-color:transparent}button,summary{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}::selection{background:var(--rosso);color:var(--carta)}
+button{transition:background-color .35s,color .35s}
+@media(hover:none){button:hover{color:inherit}#leggi:hover{background:var(--ink);color:var(--carta)}#nota:hover{color:var(--soft)}#indice button:hover{background:none}}
+button.tocco,.menu button.tocco,#indice button.tocco,#leggi.tocco,#nota.tocco,#chiudi.tocco{background:var(--rosso);color:var(--carta);transition-duration:0s}#storia summary.tocco{color:var(--rosso)}
 </style>
 <canvas id="c" tabindex="0" aria-label="Libro in tre dimensioni. Frecce sinistra e destra per sfogliare."></canvas>
 <div id="marchio" class="menu col icone"><button id="logo" aria-expanded="false" aria-controls="storia"><span class="i" aria-hidden="true">i</span><span class="et">Informazioni</span></button></div>
@@ -122,10 +127,10 @@ body:has(.pannello:not([hidden])) :is(.menu,#aiuto):not(.pannello,:has([aria-exp
 <p id="aiuto" role="status"></p>
 <p id="tutela" class="menu" hidden>Testi oscurati a tutela del diritto d’autore</p>
 <div id="fasce" class="menu col icone" role="group" aria-label="Fasce aperte" hidden>
- <button data-r="0" aria-label="Gli Hac, fascia 1"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="none" style="fill:currentColor;stroke:none"><rect x="3" y="2" width="18" height="5"/><rect x="3" y="10" width="18" height="2"/><rect x="3" y="15" width="18" height="2"/><rect x="3" y="20" width="18" height="2"/></svg><span class="et">Gli Hac</span></button>
- <button data-r="1" aria-label="Gli Aravì, fascia 2"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="none" style="fill:currentColor;stroke:none"><rect x="3" y="2" width="18" height="2"/><rect x="3" y="7" width="18" height="5"/><rect x="3" y="15" width="18" height="2"/><rect x="3" y="20" width="18" height="2"/></svg><span class="et">Gli Aravì</span></button>
- <button data-r="2" aria-label="Gli Arnadisi, fascia 3"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="none" style="fill:currentColor;stroke:none"><rect x="3" y="2" width="18" height="2"/><rect x="3" y="7" width="18" height="2"/><rect x="3" y="12" width="18" height="5"/><rect x="3" y="20" width="18" height="2"/></svg><span class="et">Gli Arnadisi</span></button>
- <button data-r="3" aria-label="I Nonesi, fascia 4"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="none" style="fill:currentColor;stroke:none"><rect x="3" y="2" width="18" height="2"/><rect x="3" y="7" width="18" height="2"/><rect x="3" y="12" width="18" height="2"/><rect x="3" y="17" width="18" height="5"/></svg><span class="et">I Nonesi</span></button>
+ <button data-r="0" aria-label="1° parallelo"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="none" style="fill:currentColor;stroke:none"><rect x="3" y="2" width="18" height="5"/><rect x="3" y="10" width="18" height="2"/><rect x="3" y="15" width="18" height="2"/><rect x="3" y="20" width="18" height="2"/></svg><span class="et">1° parallelo</span></button>
+ <button data-r="1" aria-label="2° parallelo"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="none" style="fill:currentColor;stroke:none"><rect x="3" y="2" width="18" height="2"/><rect x="3" y="7" width="18" height="5"/><rect x="3" y="15" width="18" height="2"/><rect x="3" y="20" width="18" height="2"/></svg><span class="et">2° parallelo</span></button>
+ <button data-r="2" aria-label="3° parallelo"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="none" style="fill:currentColor;stroke:none"><rect x="3" y="2" width="18" height="2"/><rect x="3" y="7" width="18" height="2"/><rect x="3" y="12" width="18" height="5"/><rect x="3" y="20" width="18" height="2"/></svg><span class="et">3° parallelo</span></button>
+ <button data-r="3" aria-label="4° parallelo"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="none" style="fill:currentColor;stroke:none"><rect x="3" y="2" width="18" height="2"/><rect x="3" y="7" width="18" height="2"/><rect x="3" y="12" width="18" height="2"/><rect x="3" y="17" width="18" height="5"/></svg><span class="et">4° parallelo</span></button>
 </div>
 <div id="modi" class="menu col icone" role="group" aria-label="Sezioni">
  <button data-m="testo" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 10h12M4 14h16M4 18h9"/></svg><span class="et">Testi</span></button>
@@ -142,5 +147,5 @@ body:has(.pannello:not([hidden])) :is(.menu,#aiuto):not(.pannello,:has([aria-exp
 </div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="percorso.js?v=cbfaf128"></script>
-<script src="libro.js?v=c506b82f"></script>
+<script src="libro.js?v=69b539c7"></script>
 </body></html>
