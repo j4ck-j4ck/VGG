@@ -617,14 +617,17 @@ function ui(){const p0=st.pos;$('tutela').hidden=!(st.modo==='testo'?!capo.sotto
 /* i comandi: ci sono mentre il prototipo si muove nello spazio, e lasciano libero lo schermo quando e' fermo.
    Tornano toccando lo sfondo, portando il mouse verso i bordi o con la tastiera */
 const colMouse=matchMedia('(hover:hover)').matches,comandi={fino:performance.now()+6000,detto:false},mostra=ms=>{comandi.fino=Math.max(comandi.fino,performance.now()+ms)};
+let topo=null; // dov'e' il mouse
+document.documentElement.addEventListener('mouseleave',()=>topo=null);
 function regolaComandi(){
   const ora=performance.now(),g=gesto&&gesto.mosso!==false&&gesto.t;
   if(capo.on||(g&&gesto.mosso&&(g==='ruota'||g==='sposta'||g==='orbita'))||g==='pizzico'||g==='volta'||(anima&&(st.modo==='mappa'||inMappa())))mostra(st.modo==='mappa'?3500:1800);
-  if(!$('storia').hidden||!$('indice').hidden||document.querySelector('.menu :focus-visible,.icone.aperto'+(colMouse?',.menu:hover':'')))mostra(1800);
+  if(!$('storia').hidden||!$('indice').hidden||document.querySelector('.menu :focus-visible,.icone.aperto'))mostra(1800);
+  if(topo&&ora<=comandi.fino&&(document.elementFromPoint(topo.x,topo.y)||cv).closest('.menu'))mostra(1500);
   const via=ora>comandi.fino;if(via!==document.body.classList.contains('libera')){document.body.classList.toggle('libera',via);
     if(via&&!comandi.detto){comandi.detto=true;avviso(colMouse?'Clicca sullo sfondo, o vai verso i bordi, per ritrovare i comandi':'Tocca lo sfondo per ritrovare i comandi')}}
 }
-for(const t of['pointerdown','pointermove'])addEventListener(t,e=>{if(e.target.closest&&e.target.closest('.menu'))mostra(2500);
+for(const t of['pointerdown','pointermove'])addEventListener(t,e=>{topo=e.pointerType==='mouse'?{x:e.clientX,y:e.clientY}:null;if(e.target.closest&&e.target.closest('.menu'))mostra(2500);
   else if(e.pointerType==='mouse'&&!gesto&&(e.clientX<90||e.clientX>innerWidth-90||e.clientY<70||e.clientY>innerHeight-90))mostra(1500)},true);
 function avviso(t){const a=$('aiuto');a.style.opacity=1;a.textContent=t;clearTimeout(aiuto.h);aiuto.h=setTimeout(()=>a.style.opacity=0,6500)}
 function aiuto(){avviso(st.modo==='mappa'?'Trascina lo sfondo di lato per ruotare il leporello, in verticale per voltarlo':'Trascina una pagina per sfogliare, lo sfondo di lato per ruotare, in verticale per voltare')}
