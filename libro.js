@@ -420,7 +420,7 @@ function altraFaccia(){
     st.asse=asseDi(st.par,st.pos);for(let j=0;j<st.t.length;j++)st.t[j]=j<st.pos?1:0;st.rig.fill(false);st.v.length=0;st.blocco=st.chiude=false;st.nb=st.pos}
   capovolto=false;capo.io=true;cambia();capo.io=false;aggiorna();ce.x+=centro.mx-x0;ce.y+=centro.my-y0;
 }
-const mollaV=(verso)=>{capo.mano=false;capo.mira=verso?Math.sign(capo.phi)*PI:0};
+const mollaV=verso=>{const s=Math.sign(capo.girato||!capo.mano?capo.phi:capo.dito);capo.mano=false;capo.mira=verso?s*PI:0};
 function giraCapo(dt){
   if(!capo.on)return false;
   if(capo.mano){const p=capo.phi;capo.phi=lerp(p,capo.dito,1-Math.exp(-dt*24));capo.v=dt>0?(capo.phi-p)/dt:0}
