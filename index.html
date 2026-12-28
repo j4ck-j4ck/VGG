@@ -34,11 +34,14 @@ svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:
 .icone.aperto .et,.icone:has(:focus-visible) .et{max-width:190px;opacity:1;padding:0 6px 0 11px}
 @media(hover:hover){.icone:hover{z-index:3}.icone:hover .et{max-width:190px;opacity:1;padding:0 6px 0 11px}}
 #marchio{left:20px;top:20px;border-radius:32px}#marchio button{min-height:50px;min-width:50px;padding:0 9px;border-radius:26px}
-#marchio img{width:32px;height:28px;object-fit:contain;transform:translateY(-2px);flex:none}.scuro #marchio img{filter:invert(1)}
+#marchio button{min-height:46px;min-width:46px;padding:0 11px}
+/* monogramma: fermo, sempre visibile */
+#mono{position:fixed;left:50%;top:20px;transform:translateX(-50%);width:32px;height:32px;border-radius:50%;background:var(--carta);box-shadow:0 3px 14px var(--ombra);display:grid;place-items:center;z-index:3;pointer-events:none}
+#mono img{display:block;width:17px;height:15px;object-fit:contain;transform:translateY(-1px)}.scuro #mono img{filter:invert(1)}
 .spiega #marchio{display:none}
 #modi{left:20px;bottom:20px}#vista{right:20px;bottom:20px}#indicebox{right:20px;top:20px}
 #fasce{left:20px;top:20px}#fasce button{padding:0 7px}#fasce svg{width:20px}#fasce .et+span{margin-left:3px;min-width:9px}#fasce.aperto .et,#fasce:hover .et,#fasce:has(:focus-visible) .et{padding-right:2px}
-#tutela{left:50%;top:20px;transform:translateX(-50%);margin:0;padding:8px 20px;width:max-content;max-width:calc(100vw - 190px);font-size:17px;line-height:1.15;font-style:italic;color:var(--soft);text-align:center;pointer-events:none}
+#tutela{left:50%;top:62px;transform:translateX(-50%);margin:0;padding:8px 20px;width:max-content;max-width:calc(100vw - 190px);font-size:17px;line-height:1.15;font-style:italic;color:var(--soft);text-align:center;pointer-events:none}
 #passi{left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center}
 #passi button{padding:0 10px}#dove{min-width:178px;text-align:center;white-space:nowrap}
 #storia{left:20px;top:92px;width:min(540px,calc(100vw - 40px));max-height:calc(100vh - 112px);overflow:auto;padding:14px 32px 28px;z-index:4;scrollbar-width:thin}
@@ -50,6 +53,7 @@ svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:
 #storia .testo{padding-top:4px;padding-bottom:14px;animation:apparve .35s ease-out}#storia .voci2{padding-top:0;padding-bottom:6px}@keyframes apparve{from{opacity:0;transform:translateY(-6px)}}@media (prefers-reduced-motion:reduce){#storia .testo{animation:none}#storia summary::after{transition:none}}
 #storia p{margin:0 0 12px;line-height:1.36;hyphens:auto}#storia p:last-child{margin-bottom:0}#storia .fine{margin:18px 0 0}#leggi{margin-top:20px}
 #storia small{display:block;font-size:14px;line-height:1.3;color:var(--soft);margin-top:18px}
+#nota{position:relative;display:grid!important;place-items:center;width:24px;height:24px;min-width:0;min-height:0;padding:0;margin-top:10px;border:1px solid currentColor;border-radius:50%;font-size:15px;font-style:italic;font-weight:600;line-height:1;color:var(--soft)}#nota::after{content:"";position:absolute;inset:-10px}#nota[aria-expanded=true]{background:var(--ink);color:var(--carta);border-color:var(--ink)}#storia #diritti{margin-top:10px}
 #leggi{background:var(--ink);color:var(--carta);margin-top:18px;padding:0 22px}#leggi:hover{background:var(--rosso);color:var(--carta)}
 #tesi{position:fixed;inset:0;background:var(--letto);overflow:auto;z-index:9;touch-action:pan-x pan-y pinch-zoom}
 #tesi div{display:grid;gap:18px;justify-items:center;padding:24px 16px 60px;min-width:min-content}#tesi img{display:block;width:min(1180px,calc(100vw - 32px));height:auto;background:#fff;box-shadow:0 4px 22px #1d232626}#tesi img:is(:first-of-type,:last-of-type){width:min(620px,calc(100vw - 32px))}
@@ -71,24 +75,25 @@ body:has(.pannello:not([hidden])) :is(.menu,#aiuto):not(.pannello,:has([aria-exp
 /* schermi piccoli */
 @media(max-width:860px),(max-height:520px){
  .menu{padding:4px;border-radius:26px}.menu.col button{min-width:44px;min-height:42px;padding:0 10px}#fasce button{padding:0 6px}
- #marchio{left:12px;top:12px}#marchio button{min-height:44px;min-width:44px;padding:0 7px}#marchio img{width:30px;height:26px}#indicebox{right:12px;top:12px}#fasce{left:12px;top:12px}
+ #marchio{left:12px;top:12px}#marchio button{min-height:44px;min-width:44px;padding:0 10px}#mono{top:12px}#indicebox{right:12px;top:12px}#fasce{left:12px;top:12px}
  #modi{left:12px;bottom:12px}#vista{right:12px;bottom:12px}#passi{bottom:12px}#passi button{padding:0 6px}#dove{min-width:148px;font-size:18px}
  #indice{right:12px;top:72px;width:min(340px,calc(100vw - 24px));padding:12px 8px}#indice button{padding:0 14px 0 36px}
  #storia{left:12px;top:76px;width:min(440px,calc(100vw - 24px));max-height:calc(100vh - 92px);padding:18px 20px 20px}
- #chiudi{right:12px;top:12px}#tutela{top:14px;padding:7px 16px;font-size:16px;max-width:calc(100vw - 150px)}#aiuto{bottom:74px;max-width:calc(100vw - 150px);font-size:17px;line-height:1.15}
+ #chiudi{right:12px;top:12px}#tutela{top:52px;padding:6px 16px;font-size:16px;max-width:calc(100vw - 150px)}#aiuto{bottom:74px;max-width:calc(100vw - 150px);font-size:17px;line-height:1.15}
 }
 @media(max-width:600px) and (orientation:portrait){#tesi img:not(:first-of-type,:last-of-type){width:840px;max-width:none}#tesi div{justify-items:start}}
 /* telefono in orizzontale */
 @media(max-height:520px){
  .menu.col button{min-height:38px;min-width:42px;padding:0 9px}#fasce button{padding:0 5px}.menu{padding:3px}
- #modi{flex-direction:row;left:8px;bottom:8px}#modi button{width:auto}#fasce{left:8px;top:8px}#vista{right:8px;bottom:8px}#marchio{left:8px;top:8px}#marchio button{min-height:40px;min-width:40px;padding:0 6px}#marchio img{width:28px}#indicebox{right:8px;top:8px}
+ #modi{flex-direction:row;left:8px;bottom:8px}#modi button{width:auto}#fasce{left:8px;top:8px}#vista{right:8px;bottom:8px}#marchio{left:8px;top:8px}#marchio button{min-height:40px;min-width:40px;padding:0 8px}#mono{top:8px}#tutela{left:calc(50% + 24px);top:7px;transform:none}#indicebox{right:8px;top:8px}
  #modi button:not(.nome):not(:hover):not(:focus-visible) .et{max-width:0;opacity:0;padding:0}
  #passi{bottom:8px}#passi button{min-height:38px}#storia{left:66px;top:8px;max-height:calc(100vh - 16px)}#indice{right:64px;top:8px;max-height:calc(100vh - 16px)}#aiuto{bottom:60px}
 }
 @media(max-height:372px){#vista{max-height:calc(100vh - 66px);overflow-y:auto;scrollbar-width:none}}
 </style>
 <canvas id="c" tabindex="0" aria-label="Libro in tre dimensioni. Frecce sinistra e destra per sfogliare."></canvas>
-<div id="marchio" class="menu col icone"><button id="logo" aria-expanded="false" aria-controls="storia"><img src="monogramma.png" alt=""><span class="et">Informazioni</span></button></div>
+<div id="marchio" class="menu col icone"><button id="logo" aria-expanded="false" aria-controls="storia"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.500v.01"/></svg><span class="et">Informazioni</span></button></div>
+<div id="mono"><img src="monogramma.png" alt="Monogramma di Giacomo Assi"></div>
 <section id="storia" class="menu pannello" aria-label="Informazioni" hidden>
  <details name="voci"><summary><h2>Concept</h2></summary><div class="testo"><p>Il volume è l’esito di una tesi di laurea dedicata all’universo espressivo di Henri Michaux, autore che si è mosso tra letteratura e arti visive ponendo al centro della propria ricerca l’indagine dell’interiorità umana. Il progetto propone una nuova edizione di <i>Viaggio in Gran Garabagna</i>, concepita come libro visivo.</p>
  <p>L’obiettivo è tradurre in forma editoriale i temi che attraversano l’opera: il viaggio come metafora interiore, il varco verso le dimensioni profonde della coscienza, la lingua come strumento per avvicinarsi a ciò che resta, per sua natura, inesprimibile.</p></div></details>
@@ -106,7 +111,8 @@ body:has(.pannello:not([hidden])) :is(.menu,#aiuto):not(.pannello,:has([aria-exp
  <p class="fine">L’eredità di Michaux risiede nella sperimentazione intesa come metodo di conoscenza. Il libro ne accoglie la lezione e assume la forma di un atlante dei luoghi della mente, in cui parola e immagine percorrono, con strumenti diversi, lo stesso territorio.</p>
  <button id="leggi">Maggiori dettagli</button>
  <small>Giacomo Assi, <i>Progettare un libro visivo: Viaggio in Gran Garabagna di Henri Michaux</i>. Politecnico di Milano, Scuola del Design, triennale Comunicazione, 2025/2026.</small>
- <small>I diritti sul testo di Henri Michaux e sulla sua traduzione appartengono ai rispettivi titolari. In questa versione digitale le parole sono volutamente alterate e leggibili solo in parte. Progetto accademico, non affiliato all’editore.</small>
+ <button id="nota" aria-expanded="false" aria-controls="diritti" aria-label="Nota sui diritti">i</button>
+ <small id="diritti" hidden>I diritti sul testo di Henri Michaux e sulla sua traduzione appartengono ai rispettivi titolari. In questa versione digitale le parole sono volutamente alterate e leggibili solo in parte. Progetto accademico, non affiliato all’editore.</small>
 </section>
 <div id="tesi" role="dialog" aria-modal="true" aria-label="Tesi completa" hidden><button id="chiudi" aria-label="Chiudi la tesi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div></div></div>
 <div id="indicebox" class="menu col icone"><button id="apri" aria-expanded="false" aria-controls="indice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" stroke-width="2.6"/></svg><span class="et">Indice</span></button></div>
@@ -127,7 +133,6 @@ body:has(.pannello:not([hidden])) :is(.menu,#aiuto):not(.pannello,:has([aria-exp
 </div>
 <div id="passi" class="menu"><button id="ind" aria-label="Indietro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg></button><span id="dove" aria-live="polite"></span><button id="ava" aria-label="Avanti"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg></button></div>
 <div id="vista" class="menu col icone" role="group" aria-label="Funzioni">
- <button id="intera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span class="et">Inquadra</span></button>
  <button id="disp" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9.5h19v5h-19zM7.2 9.5v5M12 9.5v5M16.8 9.5v5"/></svg><span class="et">Spiega la fascia</span></button>
  <button id="perc" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 14 7.5-8.5 3 2.700L12 16.5l-3.5.5zM4 20h13"/></svg><span class="et">Evidenzia la lettura</span></button>
  <button id="ruota" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.300-5.400M19.5 3.5v4h-4"/></svg><span class="et">Ruota</span></button>

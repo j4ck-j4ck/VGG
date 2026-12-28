@@ -171,32 +171,42 @@ const riga=i=>i<10?0:i<18?1:i<26?2:3, base=[26,18,10,0], conta=[10,8,8,10];
 const RES=.06; // le pieghe non si stendono mai del tutto
 /* la carta s'incurva solo quando le pagine hanno spazio: nel pacchetto chiuso restano parallele */
 const bomba=f=>{const o=clamp((f-PI/2)/(PI/2-RES));return 7*o*o*(1-o)};
+/* Un gesto in due tempi: il pacchetto si alza tutto insieme fino a meta', poi le pieghe si aprono una dopo l'altra.
+   s = posto nella fila (0 la prima); la prima raccoglie la velocita' del pacchetto, cosi' non c'e' sosta */
+function onda(u,s,alto,basso_,P1,LL){
+  if(u<=P1){const x=clamp(u/P1);return basso_+(PI/2-basso_)*x*x*(1.5-.5*x)}
+  const y=clamp((u-P1-(1-P1-LL)*s)/LL),v=1.5*LL/P1*clamp(1-s*5);
+  return PI/2+(alto-PI/2)*clamp((y*y*y-2*y*y+y)*v+y*y*(3-2*y));
+}
+const spess=f=>f<=PI/2?1:Math.max(0,1-(f-PI/2)/(PI/2-RES)), ombraP=f=>clamp(1-2.4*Math.abs(Math.cos(f)))*Math.sin(f);
+/* posto di ogni tenda lungo il nastro: fascia 1 dalla copertina, poi 2, 3 e 4; le due pagine di ogni svolta si muovono insieme */
+const posto=(r,m)=>(r===0?4-m:r===1?4+m:r===2?10-m:10+m)/14;
 function preparaMappa(){
-  const ah=ease(st.p)*(PI-RES), av=ease(st.q)*PI, c={ah,av};
-  c.prX=Math.max(0,-Math.cos(ah)); c.prY=Math.max(0,-Math.cos(av));
-  c.wh=ah<=PI/2?1:Math.sin(ah)*(1-st.p); c.wv=av<=PI/2?1:Math.sin(av);
-  c.x0=W-c.prX*5.5*W; c.y0=H-c.prY*2.5*H;
-  c.ch=clamp(1-2.4*Math.abs(Math.cos(ah)))*Math.sin(ah);
-  c.wh=ah<=PI/2?1:Math.max(0,1-(ah-PI/2)/(PI/2-RES));
-  c.fl=smooth(st.f)*PI; return c;
+  const c={ah:onda(st.p,0,PI-RES,0,.3,.42)},AV=[0,1].map(s=>onda(st.q,s,PI,0,.34,.52));
+  c.F=[];c.X=[];
+  for(let r=0;r<4;r++){const F=[],X=[];let x=0;for(let k=0;k<10;k++){const a=c.ah<=PI/2?c.ah:onda(st.p,posto(r,Math.min(k>>1,r===1||r===2?3:4)),PI-RES,0,.3,.42);F.push(a);X.push(x);x+=W*Math.cos(PI-a)+T*spess(a)}c.F.push(F);c.X.push(X)}
+  /* le svolte 9|10, 17|18, 25|26 restano unite: ogni fascia si appoggia alla precedente */
+  const s1=c.X[0][0]-c.X[1][0],s2=s1+c.X[1][7]-c.X[2][7],s3=s2+c.X[2][0]-c.X[3][0];[0,s1,s2,s3].forEach((s,r)=>{for(let k=0;k<10;k++)c.X[r][k]+=s+W+.5*T});
+  c.AV=AV;c.WV=AV.map(a=>a<=PI/2?1:Math.sin(a));c.AY=[0,2*H*Math.max(0,-Math.cos(AV[0]))];
+  c.fu=st.f; return c;
 }
 function mappa(c,i,X,Y){
   const r=riga(i),j=3-r,odd=r%2; let k; if(r===0)k=9-i;else if(r===1)k=i-10;else if(r===2)k=25-i;else k=i-26;
-  const xl=odd?W-X:X, yl=odd?H-Y:Y, a1=c.ah<PI/2?c.ah:PI-c.ah, b1=PI-c.ah, tb=k%2===0;
+  const ah=c.F[r][k],xl=odd?W-X:X, yl=odd?H-Y:Y, a1=ah<PI/2?ah:PI-ah, b1=PI-ah, tb=k%2===0;
   /* piega orizzontale */
-  const adv=2*W*Math.max(0,-Math.cos(c.ah)); let x=c.x0+Math.floor(k/2)*adv+(tb?0:W*Math.cos(b1)), z=tb?0:W*Math.sin(b1);
-  const dx=Math.cos(tb?b1:a1), dz=tb?Math.sin(b1):-Math.sin(a1), kk=bomba(c.ah)*pan[i].arco, arco=kk*Math.sin(PI*xl/W);
+  let x,z=tb?0:W*Math.sin(b1);
+  const dx=Math.cos(tb?b1:a1), dz=tb?Math.sin(b1):-Math.sin(a1), kk=bomba(ah)*pan[i].arco, arco=kk*Math.sin(PI*xl/W);
+  if(c.ah<=PI/2){const off=(k+.5)*T;x=W+(tb?0:W*Math.cos(b1))+Math.sin(ah)*off;z+=Math.cos(ah)*off}else x=c.X[r][k];
   x+=dx*xl-dz*arco; z+=dz*xl+dx*arco;
-  const off=(k+.5)*T; if(c.ah<=PI/2){x+=Math.sin(c.ah)*off;z+=Math.cos(c.ah)*off}else x+=off*c.wh;
   let nx=-dz,nz=dx; const da=kk*Math.cos(PI*xl/W)*PI/W; {const a=nx-da*dx,b=nz-da*dz;nx=a;nz=b}
-  const alt=Math.max(.1,W*Math.sin(b1)); P[6]=1-.5*c.ch*Math.pow(1-clamp(z/alt),1.4);
-  /* piega verticale tra le fasce */
-  const va=c.av<PI/2?c.av:PI-c.av, vb=PI-c.av, tv=j%2===0, advy=2*H*Math.max(0,-Math.cos(c.av));
-  let y=c.y0+Math.floor(j/2)*advy+(tv?0:H*Math.cos(vb)), zz=tv?0:H*Math.sin(vb);
+  const alt=Math.max(.1,W*Math.sin(b1)); P[6]=1-.5*ombraP(ah)*Math.pow(1-clamp(z/alt),1.4);
+  /* piega verticale tra le fasce: anche qui la seconda coppia segue la prima */
+  const g=j>>1,av=c.AV[g],va=av<PI/2?av:PI-av, vb=PI-av, tv=j%2===0;
+  let y=H+c.AY[g]+(tv?0:H*Math.cos(vb)), zz=tv?0:H*Math.sin(vb);
   const dy=Math.cos(tv?vb:va), dzy=tv?Math.sin(vb):-Math.sin(va);
   y+=dy*yl-dzy*z; zz+=dzy*yl+dy*z;
-  const bo=(base[r]+(tv?conta[r]:0))*T, sv=Math.sin(c.av), cv_=Math.cos(c.av);
-  if(c.av<=PI/2){y+=sv*bo;zz+=cv_*bo}else y+=bo*c.wv;
+  const bo=(base[r]+(tv?conta[r]:0))*T;
+  if(c.AV[0]<=PI/2){y+=Math.sin(av)*bo;zz+=Math.cos(av)*bo}else y+=g?18*T*c.WV[0]+(bo-18*T)*c.WV[1]:bo*c.WV[0];
   let ny=-dzy*nz; nz=dy*nz;
   P[0]=x;P[1]=y;P[2]=zz;P[3]=nx;P[4]=ny;P[5]=nz;
 }
@@ -211,12 +221,13 @@ const Q={x:0,z:0,dx:1,dz:0,nx:0,nz:1,r:0,ao:1,arco:0,kd:0};
 function telaio(i,c){
   const r=riga(i),k=colonna(i),o=c.o; Q.r=r;Q.arco=0;Q.ao=1;
   if(o&&o.k==='esce'&&o.r===r){ // la fascia nasce dal libro chiuso, in piedi sulle pieghe
-    const f=c.fh,a=Math.max(f<PI/2?0:RES,su90(f)),b=PI-f,m=i-primo[r],pari=i%2===0,U=2*W*Math.max(0,-Math.cos(f));
+    const m=i-primo[r],f=c.fT[(m+1)>>1],a=Math.max(f<PI/2?0:RES,su90(f)),b=PI-f,pari=i%2===0;
     /* nel verso di lettura della fascia le pagine vanno da sinistra a destra */
-    const base=Math.floor(m/2)*U, d=pari?b:a; let ox=pari?base+(f<PI/2?-W*Math.cos(b)*0:0):base+W*Math.cos(b),oz=pari?W*Math.sin(b):0;
+    const d=pari?b:a; let ox,oz=pari?W*Math.sin(b):0;
     let ux=Math.cos(d),uz=pari?-Math.sin(d):Math.sin(d);
-    const off=(35-i+.5)*T; if(f<=PI/2){ox-=Math.sin(f)*off;oz+=Math.cos(f)*off}else{ox-=off*c.wh}
-    let nx=-uz,nz=ux; Q.arco=c.arco; Q.piega=c.ch;
+    const off=(35-i+.5)*T; if(c.fT[0]<=PI/2){ox=(pari?0:W*Math.cos(b))-Math.sin(f)*off;oz+=Math.cos(f)*off}
+    else{ox=-(35-primo[r]+.5)*T*spess(c.fT[0]);for(let j=0;j<m;j++){const g=c.fT[(j+1)>>1];ox+=W*Math.cos(PI-g)+T*spess(g)}}
+    let nx=-uz,nz=ux; Q.arco=bomba(f); Q.piega=ombraP(f);
     if(r%2){ox=-ox-W*ux;ox=ox;Q.x=ox;Q.z=oz+W*uz;Q.dx=ux;Q.dz=-uz;Q.nx=-nx;Q.nz=nz}
     else{Q.x=ox;Q.z=oz;Q.dx=ux;Q.dz=uz;Q.nx=nx;Q.nz=nz}
     return;
@@ -224,15 +235,15 @@ function telaio(i,c){
   Q.piega=0;
   const cs=Math.cos(RES),sn=Math.sin(RES),pari=((k%2)+2)%2===0;
   Q.x=k*W*cs;Q.z=pari?W*sn:0;Q.dx=cs;Q.dz=pari?-sn:sn;Q.nx=-Q.dz;Q.nz=cs;
-  if(o&&o.k==='fascia'&&c.fh<PI-RES-1e-6){
+  if(o&&o.k==='fascia'&&c.fT[5]<PI-RES-1e-6){
     const ce=o.ce,verso=ce===7?-1:1,linea=(ce===7?7:1)*W*cs, d=Math.abs(k-ce), estr=k===ce;
-    const f=c.fh,a=Math.max(RES*Math.min(1,1),su90(f)),b=PI-f;
+    const tn=estr?0:(d-1)>>1,f=c.fT[tn],a=Math.max(RES,su90(f)),b=PI-f;
     if(estr&&(r===o.r||r===o.vicina)){ // le due pagine unite dalla svolta si alzano insieme
       const ux=-verso; /* dalla linea verso l'esterno */ metti(linea,0,ux*Math.cos(a),Math.sin(a),ux);return}
     if(r===o.r){
-      const U=W*Math.max(0,-Math.cos(f))*2,t=d%2===1; let x=Math.floor((d-1)/2)*U+(t?0:W*Math.cos(b)),z=t?0:W*Math.sin(b);
-      const off=d*T;if(f<=PI/2){x+=Math.sin(f)*off;z+=Math.cos(f)*off}else x+=off*c.wh;
-      const g=t?b:a; metti(linea+verso*x,z,verso*Math.cos(g),t?Math.sin(g):-Math.sin(g),verso);Q.arco=c.arco;Q.piega=c.ch;return}
+      const t=d%2===1; let x=t?0:W*Math.cos(b),z=t?0:W*Math.sin(b);
+      if(c.fT[0]<=PI/2){x+=Math.sin(f)*d*T;z+=Math.cos(f)*d*T}else{x+=(d-2*tn)*T*spess(f);for(let j=0;j<tn;j++){const g=c.fT[j];x+=2*(W*Math.cos(PI-g)+T*spess(g))}}
+      const g=t?b:a; metti(linea+verso*x,z,verso*Math.cos(g),t?Math.sin(g):-Math.sin(g),verso);Q.arco=bomba(f);Q.piega=ombraP(f);return}
   }
 }
 /* da un'origine e una direzione d'uscita al telaio con origine a sinistra; s = verso in cui la pagina si stende */
@@ -241,10 +252,9 @@ function metti(x,z,dx,dz,s){
   Q.nx=-Q.dz;Q.nz=Q.dx;
 }
 function preparaFasce(){
-  const o=st.op,c={o,fh:PI,ch:0,arco:0,wh:0,fl:(1-smooth(st.f))*PI};
-  let t=o?o.t:0; c.fv=PI;
-  if(o){ if(o.k==='esce')c.fh=ease(t)*(PI-RES);else{c.fv=ease(t/.46)*PI;c.fh=RES+ease((t-.46)/.54)*(PI-2*RES)}
-    const f=c.fh;c.ch=clamp(1-2.4*Math.abs(Math.cos(f)))*Math.sin(f);c.arco=bomba(f);c.wh=f<=PI/2?1:Math.max(0,1-(f-PI/2)/(PI/2-RES)); }
+  const o=st.op,c={o,fh:PI,fT:Array(6).fill(PI),fv:PI,fu:1-st.f};
+  if(o){const t=o.t,esce=o.k==='esce',u=esce?t:clamp((t-.46)/.54);if(!esce)c.fv=ease(t/.46)*PI;
+    c.fT=c.fT.map((_,s)=>onda(u,s/5,PI-RES,esce?0:RES,.3,.46));c.fh=c.fT[0]}
   return c;
 }
 function fasce(c,i,X,Y){
@@ -272,16 +282,25 @@ function fasce(c,i,X,Y){
   P[0]=x;P[1]=y;P[2]=z;P[3]=sg*nx;P[4]=sg*ny;P[5]=sg*nz;
 }
 /* centra il foglio sul tavolo, lo volta (fl) e lo ruota (psi) */
+const CN=96;
+function voltacarta(c){
+  const u=c.fu,B=.6,ds=c.L/CN;c.th=[];c.cx=[0];c.cz=[0];
+  for(let n=0;n<=CN;n++)c.th.push(PI*smooth(clamp(u*(1+B)-B*n/CN)));
+  for(let n=0;n<CN;n++){const h=(c.th[n]+c.th[n+1])/2;c.cx.push(c.cx[n]+Math.cos(h)*ds);c.cz.push(c.cz[n]-Math.sin(h)*ds)}
+  const m=(Math.min(...c.cx)+Math.max(...c.cx))/2,g=Math.min(...c.cz);c.cx=c.cx.map(v=>v-m);c.cz=c.cz.map(v=>v-g);
+}
 function posa(fn,c,i,X,Y){
   fn(c,i,X,Y); let x=P[0]-c.mx,y=P[1]-c.my,z=P[2],nx=P[3],ny=P[4],nz=P[5];
-  if(c.fl){const a=Math.cos(c.fl),b=Math.sin(c.fl),q=x;x=q*a+z*b;z=-q*b+z*a;const m=nx;nx=m*a+nz*b;nz=-m*b+nz*a}
+  if(c.fu>0){let a=-1,b=0,x0=-x,z0=0; // tutto voltato
+    if(c.fu<1){const g=clamp((x/c.L+.5))*CN,n=Math.min(CN-1,g|0),k=g-n,h=lerp(c.th[n],c.th[n+1],k);a=Math.cos(h);b=Math.sin(h);x0=lerp(c.cx[n],c.cx[n+1],k);z0=lerp(c.cz[n],c.cz[n+1],k)}
+    x=x0+z*b;z=z0+z*a;const m=nx;nx=m*a+nz*b;nz=-m*b+nz*a}
   if(c.ps){const a=Math.cos(c.ps),b=Math.sin(c.ps),q=x;x=q*a-y*b;y=q*b+y*a;const m=nx;nx=m*a-ny*b;ny=m*b+ny*a}
   P[0]=x+W/2;P[1]=y+H/2;P[2]=z+c.dz;P[3]=nx;P[4]=ny;P[5]=nz;
 }
 function preparaPosa(fn,c){
   let ax=1e9,bx=-1e9,ay=1e9,by=-1e9,m=1e9; c.mx=c.my=c.dz=0;c.ps=smooth(st.psi)*PI;
   for(let i=0;i<N;i++)for(const X of[0,W])for(const Y of[0,H]){fn(c,i,X,Y);ax=Math.min(ax,P[0]);bx=Math.max(bx,P[0]);ay=Math.min(ay,P[1]);by=Math.max(by,P[1])}
-  c.mx=(ax+bx)/2;c.my=(ay+by)/2;
+  c.mx=(ax+bx)/2;c.my=(ay+by)/2;c.L=bx-ax;if(c.fu>0&&c.fu<1)voltacarta(c);
   for(let i=0;i<N;i++)for(const X of[0,W])for(const Y of[0,H]){posa(fn,c,i,X,Y);m=Math.min(m,P[2])}
   c.dz=T/2-m;return c;
 }
@@ -301,13 +320,14 @@ function aggiorna(){
     }
     g.attributes.position.needsUpdate=g.attributes.normal.needsUpdate=g.attributes.color.needsUpdate=true; g.boundingSphere=null;
   }
-  const mx=(ax+bx)/2,my=(ay+by)/2,r=Math.hypot(bx-ax,by-ay)/2+bz*1.1+2;
+  const mx=(ax+bx)/2,my=(ay+by)/2,r=Math.hypot(bx-ax,by-ay)/2+bz*1.1+2,alto=smooth((bz-1.5)/26);
+  pavMat.opacity=ombraBase*(1-.62*alto);
   for(const l of luci){const sc=l.shadow.camera;l.target.position.set(mx,0,-my);l.position.set(mx+r*l.userData.a,r*1.7,-my+r*l.userData.b);
     sc.left=sc.bottom=-r;sc.right=sc.top=r;sc.near=.1;sc.far=r*4;sc.updateProjectionMatrix();
-    l.shadow.radius=clamp(150/r,1.6,7);l.shadow.bias=-.0004;l.shadow.normalBias=.014*r/20}
+    l.shadow.radius=clamp(150/r,1.6,7)*(1+1.6*alto);l.shadow.bias=-.0004;l.shadow.normalBias=.014*r/20}
   R.shadowMap.needsUpdate=true; ampio=Math.max(bx-ax,by-ay);
 }
-let ampio=20;
+let ampio=20,ombraBase=.34;
 
 /* ---------- immagini ---------- */
 const TL=new THREE.TextureLoader(), aniso=Math.min(8,R.capabilities.getMaxAnisotropy()), pochi=matchMedia('(max-width:860px)').matches, MAXHD=pochi?6:14;
@@ -345,9 +365,11 @@ const co={x:W/2,y:H/2,z:0,d:90,yaw:0,pit:.95}, ce={...co}; let zoom=1,panx=0,pan
 const stretto=()=>innerWidth/innerHeight<.8, basso=()=>innerHeight<=520, piccolo=()=>innerWidth<=860||basso();
 function quadro(){ // inquadratura di partenza per ogni stato
   let x=W/2,y=H/2,w=W,h=H,p=1.0,ya=0;
+  /* l'inquadratura cresce insieme al foglio */
+  const apertura=()=>{const a=smooth(clamp(st.p*1.15)),b=smooth(st.q);w=lerp(2.2*W,10*W,a);h=lerp(1.5*H,4*H,b);p=lerp(1.02,1.32,a);if(stretto()){ya=PI/2*a;const s=Math.sin(ya),k=Math.cos(ya);[w,h]=[w*k+h*s,w*s+h*k]}};
   if(st.modo==='mappa'){ if(!modoPronto()){w=W*2;h=H*1.4;p=.8}
-    else{const nr=st.tb-st.ta+1,mv=st.op?1:0;w=(st.ta===0||st.tb===3?10:8)*W;if(mv)w=12*W;h=Math.min(4,nr+mv*.8)*H;p=mv?1.0:1.32;if(st.eng===1&&st.q<1){w=W*2;h=4*H;p=.95}if(stretto()){ya=PI/2;[w,h]=[h,w]}}}
-  else{const F=fogli[st.par],n=st.pos; if(inMappa()){w=10*W;h=4*H;p=1.1}
+    else{const nr=st.tb-st.ta+1,mv=st.op?1:0;w=(st.ta===0||st.tb===3?10:8)*W;if(mv)w=12*W;h=Math.min(4,nr+mv*.8)*H;p=mv?1.0:1.32;if(st.eng===1)apertura();else if(stretto()){ya=PI/2;[w,h]=[h,w]}}}
+  else{const F=fogli[st.par],n=st.pos; if(st.eng===1)apertura();else if(inMappa()){w=10*W;h=4*H;p=1.1}
     else if(n>0&&n<F.length){const a=asseDi(st.par,n);w=2*W;if(a==='L')x=0;if(a==='R')x=W;if(a==='B'){w=W;h=2*H;y=0}if(a==='T'){w=W;h=2*H;y=H}p=1.08}
     else if(n===F.length){x=st.par?1.5*W:-W/2;p=.92}
     else{p=.86;ya=-.32;w=W*1.25;h=H*1.14}
@@ -357,11 +379,11 @@ function quadro(){ // inquadratura di partenza per ogni stato
     alto=basso()?(mp?.72:.74):stretto()?(mp?.66:.6):piccolo()?(mp?.62:.6):mp?.68:.66,
     largo=basso()?(mp?.74:.7):stretto()?(mp?lerp(.62,.88,Math.abs(Math.sin(yaw))):.9):piccolo()?(mp?.72:.8):mp?.76:.84,
     dd=Math.max(h*Math.sin(p)/2/tn/alto,w/2/tn/cam.aspect/largo)+h*(basso()?.1:.18);
-  /* durante la piega la camera gira attorno al nastro e si allontana quanto serve */
-  const g=st.eng===1?Math.sin(PI*clamp(st.p*1.15))*(st.p<.87?1:0)+(st.p===0?st.q*.6:0):0, v=Math.sin(PI*smooth(st.f));
-  return{x,y,z:0,d:dd*(1+.75*v),yaw:ya-.5*Math.min(1,g)-(st.op?.22*Math.sin(PI*st.op.t):0),pit:lerp(p,.78,Math.min(1,g)*.8)};
+  /* mentre il foglio si volta la camera arretra appena quanto serve */
+  const v=Math.sin(PI*st.f);
+  return{x,y,z:0,d:dd*(1+.78*v),yaw:ya-(st.op?.07*Math.sin(PI*st.op.t):0),pit:p};
 }
-function mira(){const q=quadro();co.x=q.x+panx;co.y=q.y+pany;co.d=q.d/zoom;co.yaw=q.yaw+yaw;co.pit=clamp(pit??(q.pit+(zoom>1.6?.25:0)),.18,1.55)}
+function mira(){const q=quadro();co.x=q.x+panx;co.y=q.y+pany;co.d=q.d/zoom;co.yaw=q.yaw+yaw;co.pit=clamp(pit??(q.pit+.25*smooth((zoom-1)/1.4)),.18,1.55)}
 function centra(){zoom=1;panx=pany=0;pit=null} // intero e al centro, senza perdere la rotazione scelta
 function azzera(){centra();yaw=0}
 /* giri completi tolti insieme a bersaglio e camera, cosi' non si riavvolge mai */
@@ -382,12 +404,12 @@ function vai(dt){
       else{m=true;if(tutte){st.eng=1;st.q=st.p=st.f=st.psi=0}
         else{const r=clamp(st.fuoco,st.ta,st.tb);st.eng=2;st.a=st.b=r;st.f=1;st.psi=r%2;st.op={k:'esce',r,t:0,meta:1}}}
     }else if(st.eng===1){
-      if(!verso('q',1,2)&&!verso('p',1,3)){if(tutte){verso('f',st.faccia,1.8)||verso('psi',giro_(),1.4)}else{st.eng=2;st.a=0;st.b=3;st.op=null;m=true}}
+      verso('q',1,2);if(st.q>.68)verso('p',1,3.4);const ok=st.q===1&&st.p===1;if(tutte){if(st.p>.9)verso('f',st.faccia,2.3);if(ok&&(st.f===0||st.f===1))verso('psi',giro_(),1.6)}else if(ok&&(st.f===0||st.f===1)){st.eng=2;st.a=0;st.b=3;st.op=null;m=true}else if(ok)verso('f',st.f>.5?1:0,2.3)
     }else m=muovi(dt*D,verso,st.ta,st.tb,false)||m;
   }else if(st.eng===2){m=true;
     if(st.a===0&&st.b===3&&!st.op){if(!verso('psi',0,1.2)){st.eng=1;st.q=st.p=1}}
     else{const r=clamp(st.fuoco,st.a,st.b);if(!muovi(dt*D,verso,r,r,true)){st.eng=0;st.op=null;st.f=st.psi=0}}
-  }else if(st.eng===1){m=true;verso('psi',0,1.2)||verso('f',0,1.4)||verso('p',0,2.2)||verso('q',0,1.5)||(st.eng=0)}
+  }else if(st.eng===1){m=true;if(!verso('psi',0,1.3)){verso('f',0,1.9);if(st.f<.14)verso('p',0,2.8);if(st.p<.2)verso('q',0,1.7);if(!st.f&&!st.p&&!st.q)st.eng=0}}
   else{
     const par=st.modo==='testo'?0:1, asse=asseDi(par,st.pos);
     const cambio=(par!==st.par||(asse!==st.asse&&st.pos>0))&&!modoPronto();
@@ -427,8 +449,8 @@ function muovi(dt,verso,ta,tb,rientra){
   if(st.a<st.b&&st.a<ta){st.op=chiudi(st.a,-1);return true}
   if(st.a>ta){st.op=apri(st.a-1,-1);return true}
   if(st.b<tb){st.op=apri(st.b+1,1);return true}
-  if(rientra){if(verso('f',1,1.4)||verso('psi',st.a%2,1.2))return true;st.op={k:'esce',r:st.a,t:1,meta:0};return true}
-  return verso('f',st.faccia,1.8)||verso('psi',giro_(),1.4);
+  if(rientra){if(verso('f',1,2.1)||verso('psi',st.a%2,1.2))return true;st.op={k:'esce',r:st.a,t:1,meta:0};return true}
+  return verso('f',st.faccia,2.3)||verso('psi',giro_(),1.6);
 }
 function chiudi(dt){const fermo=st.t.every(t=>t===0||t===1);if(fermo)st.rig.fill(true);for(let j=0;j<st.t.length;j++)st.t[j]=Math.max(0,st.t[j]-dt/.95)}
 
@@ -474,10 +496,10 @@ for(const m of document.querySelectorAll('.menu.icone')){let h;m.addEventListene
 $('ruota').onclick=()=>{st.gir=1-st.gir;panx=-panx;pany=-pany;cambia()};
 $('perc').onclick=()=>{perc.on=!perc.on;if(perc.on){perc.av=0;perc.corre=1;st.faccia=1;st.gir=0}cambia()};
 $('gira').onclick=()=>{st.faccia=1-st.faccia;panx=-panx;cambia()};
-const zooma=k=>{comando=1.2;zoom=clamp(zoom*k,.6,14);dis=true};
-$('piu').onclick=()=>zooma(1.45);$('meno').onclick=()=>zooma(1/1.45);$('intera').onclick=()=>{azzera();dis=true};
+const zooma=k=>{comando=1.2;if(zoom*k<1.1)centra();else zoom=clamp(zoom*k,1,14);dis=true};
+$('piu').onclick=()=>zooma(1.45);$('meno').onclick=()=>zooma(1/1.45);
 /* sfondo scuro: la scena e' trasparente, cambia solo l'ombra a terra */
-function notte(o){document.documentElement.classList.toggle('scuro',o);$('notte').setAttribute('aria-pressed',o);pavMat.color.setHex(o?0x000000:0x1c2430);pavMat.opacity=o?.6:.34;dis=true}
+function notte(o){document.documentElement.classList.toggle('scuro',o);$('notte').setAttribute('aria-pressed',o);pavMat.color.setHex(o?0x000000:0x1c2430);ombraBase=o?.6:.34;sporco=true;dis=true}
 $('notte').onclick=()=>{const o=!document.documentElement.classList.contains('scuro');notte(o);try{localStorage.setItem('sfondo',o?'scuro':'chiaro')}catch(e){}};
 addEventListener('keydown',e=>{if(!$('tesi').hidden){if(e.key==='Escape'){tesi(false);document.activeElement.blur()}return}if(e.key==='Escape'){menu(false);document.activeElement.blur();return}if(e.target.closest('nav,.pannello'))return;
   const f={ArrowRight:()=>st.modo==='mappa'?(panx+=9/zoom,dis=true):passoA(st.pos+1),ArrowLeft:()=>st.modo==='mappa'?(panx-=9/zoom,dis=true):passoA(st.pos-1),ArrowUp:()=>{if(st.modo==='mappa')scorri(-1)},ArrowDown:()=>{if(st.modo==='mappa')scorri(1)},'+':()=>zooma(1.3),'-':()=>zooma(1/1.3)}[e.key];if(f){f();e.preventDefault()}});
@@ -492,7 +514,7 @@ $('logo').onclick=()=>{const o=$('storia').hidden;menu(false);pannello('storia',
 function tesi(o){const t=$('tesi');if(o&&!t.querySelector('img')){const f=document.createDocumentFragment();
     for(let i=1;i<=39;i++){const m=new Image();m.loading=i<3?'eager':'lazy';m.width=i%38===1?1000:1900;m.height=i%38===1?1414:1344;m.alt=i===1?'Tesi, frontespizio':'Tesi, tavola '+i+(i>5&&i<35||i===39?', contenuto riservato':'');m.src='tesi/'+String(i).padStart(2,'0')+'.webp';f.append(m)}t.querySelector('div').append(f)}
   t.hidden=!o;if(o){t.scrollTop=0;$('chiudi').focus({preventScroll:true})}else $('logo').focus({preventScroll:true})}
-$('leggi').onclick=()=>tesi(true);$('chiudi').onclick=()=>tesi(false);
+$('nota').onclick=()=>{const d=$('diritti'),o=d.hidden;d.hidden=!o;$('nota').setAttribute('aria-expanded',o);if(o)d.scrollIntoView({block:'nearest'})};$('leggi').onclick=()=>tesi(true);$('chiudi').onclick=()=>tesi(false);
 let capovolto=false;
 function voce(i,n,lato,id,k){const b=document.createElement('button');b.innerHTML='<span></span><span></span>';b.children[0].textContent=n;b.children[1].textContent=lato?'':(i===1?'':i);
   b.onclick=()=>{menu(false);const testo=!lato;
@@ -528,7 +550,7 @@ cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);dita.set
   /* durante un movimento il clic sul foglio lo accelera soltanto */
   const p=punta(e),z=zona(p),orb=e.button===2||e.shiftKey,dentro=st.modo==='mappa'||inMappa()?suFoglio(p):z!==0;
   if(anima&&!presa&&!orb&&dentro){velM=4;gesto={t:'corri'};return}
-  gesto={t:orb?'orbita':!dentro?'ruota':z&&zoom<1.7?'foglio':'sposta',an:angolo(e),y0a:yaw,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,z,p};
+  gesto={t:orb?'orbita':ingrandito()?'sposta':!dentro?'ruota':z?'foglio':'sposta',an:angolo(e),y0a:yaw,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,z,p};
   if(gesto.t==='foglio'&&modoFermo()){
     const n=st.pos+z,stesso=st.pos===0||n===0||asseDi(st.par,n)===asseDi(st.par,st.pos);
     if(stesso&&(st.pos>0||asseDi(st.par,1)===st.asse)){const s=Math.max(3,Math.abs(quota(p)));gesto.j=z>0?st.pos:st.pos-1;gesto.s=s}
@@ -536,10 +558,10 @@ cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);dita.set
   cv.classList.add('trascina')});
 const modoFermo=()=>!inMappa()&&st.t.every((t,j)=>t===(j<st.pos?1:0));
 cv.addEventListener('pointermove',e=>{
-  if(!gesto){cv.classList.toggle('su',!!zona(punta(e))&&zoom<1.7);return}
+  if(!gesto){cv.classList.toggle('su',!!zona(punta(e))&&!ingrandito());return}
   if(dita.has(e.pointerId))dita.set(e.pointerId,e);
   if(gesto.t==='pizzico'){if(dita.size<2)return;const[a,b]=[...dita.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),mx=(a.clientX+b.clientX)/2,my=(a.clientY+b.clientY)/2;
-    zoom=clamp(gesto.z*d/gesto.d,.6,14);trasla(mx-gesto.mx,my-gesto.my);gesto.mx=mx;gesto.my=my;dis=true;return}
+    zoomSu(gesto.z*d/gesto.d,mx,my);trasla(mx-gesto.mx,my-gesto.my);gesto.mx=mx;gesto.my=my;dis=true;return}
   const dx=e.clientX-gesto.x,dy=e.clientY-gesto.y;gesto.x=e.clientX;gesto.y=e.clientY;
   if(Math.hypot(e.clientX-gesto.x0,e.clientY-gesto.y0)>6)gesto.mosso=true; if(!gesto.mosso)return;
   if(gesto.t==='orbita'){yaw-=dx*.005;pit=clamp((pit??co.pit)+dy*.004,.18,1.55);dis=true}
@@ -548,20 +570,30 @@ cv.addEventListener('pointermove',e=>{
   else if(gesto.t==='sposta'){trasla(dx,dy);dis=true}
   else if(gesto.j!==undefined){const p=punta(e);if(!p)return;if(!presa){presa={j:gesto.j,t:st.t[gesto.j]};st.rig[gesto.j]=false}presa.t=clamp(Math.acos(clamp(quota(p)/gesto.s,-1,1))/PI,.001,.999);dis=true}
 });
+/* mezze misure di cio' che si sta guardando, e della parte inquadrata */
+const meta=()=>st.modo==='mappa'?[(st.ta===0||st.tb===3?5:4)*W,(st.tb-st.ta+1)*H/2]:st.asse==='B'||st.asse==='T'?[W/2,H]:[W,H/2];
+const ingrandito=()=>zoom>1.2;
+/* al rilascio lo zoom resta; se il centro e' uscito dal foglio si torna al bordo, se il foglio e' sparito si torna alla vista intera */
+function assesta(){comando=1.2;dis=true;if(!ingrandito()){centra();return}
+  const[a,b]=meta(),vh=co.d*Math.tan(cam.fov*PI/360),vw=vh*cam.aspect,s=Math.abs(Math.sin(co.yaw))>.7,ox=Math.abs(panx)-a,oy=Math.abs(pany)-b;
+  if(ox>(s?vh:vw)*.8||oy>(s?vw:vh)*.8){centra();return}
+  panx=clamp(panx,-a,a);pany=clamp(pany,-b,b)}
+/* ingrandisce tenendo fermo il punto sotto le dita o il puntatore */
+function zoomSu(z,px,py){z=clamp(z,.6,14);const k=1-zoom/z,x=panx,y=pany;trasla(-(px-innerWidth/2)*k,-(py-innerHeight/2)*k);zoom=z;mira();dis=true}
 function trasla(dx,dy){const k=2*co.d*Math.tan(cam.fov*PI/360)/innerHeight,c=Math.cos(co.yaw),s=Math.sin(co.yaw),a=-dx*k,b=dy*k/Math.max(.4,Math.sin(co.pit));panx+=a*c-b*s;pany+=a*s+b*c;
-  const mx=st.modo==='mappa'?5*W:W,my=st.modo==='mappa'?(st.tb-st.ta+1)*H/2:H;panx=clamp(panx,-mx,mx);pany=clamp(pany,-my,my)}
+  const[mx,my]=meta(),e=1.2*co.d*Math.tan(cam.fov*PI/360)*Math.max(1,cam.aspect);panx=clamp(panx,-mx-e,mx+e);pany=clamp(pany,-my-e,my+e)}
 function rilascia(annulla){if(presa){const{j}=presa,t=st.t[j];presa=null;const soglia=gesto&&gesto.z<0?.68:.32;st.pos=(annulla?j<st.pos:t>soglia)?j+1:j;cambia()}}
 function su(e){dita.delete(e.pointerId);cv.classList.remove('trascina');if(!gesto)return;
-  if(gesto.t==='pizzico'){if(!dita.size){gesto=null;if(zoom<1.2){centra();comando=1.2;dis=true}}return}
+  if(gesto.t==='pizzico'){if(!dita.size){gesto=null;assesta()}return}
   /* al rilascio: la rotazione si ferma sul quarto di giro piu' vicino (bastano 30 gradi), il foglio torna intero al centro */
   if(gesto.t==='ruota'&&gesto.mosso){const d=yaw-gesto.y0a;yaw=Math.round(gesto.y0a/(PI/2))*(PI/2)+Math.sign(d)*Math.floor(Math.abs(d)/(PI/2)+2/3)*(PI/2);normale();comando=1.2;dis=true}
-  else if(gesto.t==='sposta'&&gesto.mosso){centra();comando=1.2;dis=true}
+  else if(gesto.t==='sposta'&&gesto.mosso)assesta();
   if(gesto.t==='foglio'){if(presa)rilascia();else{const d=Math.abs(e.clientX-gesto.x0)+Math.abs(e.clientY-gesto.y0);if(e.type==='pointerup'&&(d<8||d>30))passoA(st.pos+gesto.z)}}
   else if((gesto.t==='sposta'||gesto.t==='ruota')&&!gesto.mosso&&perc.on&&perc.filo>0&&perc.av<1&&perc.corre<6)perc.corre=6;
-  else if(gesto.t==='sposta'&&!gesto.mosso&&st.modo==='mappa'&&e.type==='pointerup'){const n=Date.now();if(n-(su.u||0)<350){const q=quadro();if(zoom<2.2&&gesto.p){panx=gesto.p.x-q.x;pany=gesto.p.y-q.y;zoom=5}else centra();dis=true;su.u=0}else su.u=n}
+  else if(gesto.t==='sposta'&&!gesto.mosso&&e.type==='pointerup'){const n=Date.now();if(n-(su.u||0)<350){const q=quadro();if(!ingrandito()&&gesto.p){panx=gesto.p.x-q.x;pany=gesto.p.y-q.y;zoom=5}else centra();dis=true;su.u=0}else su.u=n}
   gesto=null}
 cv.addEventListener('pointerup',su);cv.addEventListener('pointercancel',su);cv.addEventListener('contextmenu',e=>e.preventDefault());
-cv.addEventListener('wheel',e=>{e.preventDefault();const p=punta(e),z0=zoom;zooma(Math.exp(-e.deltaY*(e.ctrlKey?.01:.0014)));if(p&&zoom>z0){const k=1-z0/zoom;panx+=(p.x-co.x)*k;pany+=(p.y-co.y)*k}},{passive:false});
+cv.addEventListener('wheel',e=>{e.preventDefault();comando=1.2;const z=zoom*Math.exp(-e.deltaY*(e.ctrlKey?.01:.0014));if(z<=1){centra();dis=true}else zoomSu(z,e.clientX,e.clientY)},{passive:false});
 
 /* ---------- ciclo ---------- */
 let dis=true,prima=0,ultHD=0;
