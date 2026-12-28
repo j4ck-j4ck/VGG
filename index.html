@@ -91,6 +91,8 @@ body:has(.pannello:not([hidden])) :is(.menu,#aiuto):not(.pannello,:has([aria-exp
  #passi{bottom:8px}#passi button{min-height:38px}#storia{left:66px;top:8px;max-height:calc(100vh - 16px)}#indice{right:64px;top:8px;max-height:calc(100vh - 16px)}#aiuto{bottom:60px}
 }
 @media(max-height:372px){#vista{max-height:calc(100vh - 66px);overflow-y:auto;scrollbar-width:none}}
+/* prototipo fermo: schermo libero */
+.menu:not(.pannello){transition:opacity .45s ease,visibility 0s}.libera .menu:not(.pannello):not(:focus-within:has(:focus-visible)){opacity:0;pointer-events:none}
 /* al tocco: rosso d'accento al posto dell'azzurro del telefono */
 *{-webkit-tap-highlight-color:transparent}button,summary{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}::selection{background:var(--rosso);color:var(--carta)}
 button{transition:background-color .35s,color .35s}
@@ -147,5 +149,5 @@ button.tocco,.menu button.tocco,#indice button.tocco,#leggi.tocco,#nota.tocco,#c
 </div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="percorso.js?v=cbfaf128"></script>
-<script src="libro.js?v=cacc084c"></script>
+<script src="libro.js?v=f64695e7"></script>
 </body></html>
