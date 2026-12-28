@@ -54,16 +54,19 @@ for(let i=0;i<N;i++){
 }
 
 /* il taglio della carta: mezzo millimetro, da lontano, e' meno di un pixel. Un filo color carta corre lungo i bordi
-   e si accende solo quando la pagina e' vista di taglio, cosi' non sparisce mai */
+   e si accende solo quando la pagina e' vista di taglio, cosi' non sparisce mai.
+   Sulle pagine impilate resta spento: li' il taglio deve mostrare i colori della stampa che arrivano al bordo */
 const tagli=(()=>{const q=[];for(let j=0;j<G;j++)for(const z of[0,G])q.push([j,z],[j+1,z],[z,j],[z,j+1]);
-  const n=N*q.length,p=new Float32Array(n*3),r=new Float32Array(n*3),t=new Float32Array(n*3),g=new THREE.BufferGeometry();
+  const n=N*q.length,p=new Float32Array(n*3),r=new Float32Array(n*3),t=new Float32Array(n*3),sola=new Float32Array(n),g=new THREE.BufferGeometry();
   for(let i=0;i<N;i++)for(let j=0;j<q.length;j++)t.set(i<2||i>33?[.36,.29,.22]:[.70,.67,.59],(i*q.length+j)*3);
-  g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('normal',new THREE.BufferAttribute(r,3));g.setAttribute('tinta',new THREE.BufferAttribute(t,3));
+  g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('normal',new THREE.BufferAttribute(r,3));g.setAttribute('tinta',new THREE.BufferAttribute(t,3));g.setAttribute('sola',new THREE.BufferAttribute(sola,1));
   const m=new THREE.LineSegments(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,
-    vertexShader:'attribute vec3 tinta;varying vec3 vT,vN,vP;void main(){vT=tinta;vN=normalMatrix*normal;vec4 p=modelViewMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*p;gl_Position.z-=.00003*gl_Position.w;}',
-    fragmentShader:'varying vec3 vT,vN,vP;void main(){float a=1.-smoothstep(.05,.2,abs(dot(normalize(vN),normalize(vP))));if(a<.01)discard;gl_FragColor=vec4(vT,a);}'}));
+    vertexShader:'attribute vec3 tinta;attribute float sola;varying float vS;varying vec3 vT,vN,vP;void main(){vT=tinta;vS=sola;vN=normalMatrix*normal;vec4 p=modelViewMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*p;gl_Position.z-=.00003*gl_Position.w;}',
+    fragmentShader:'varying float vS;varying vec3 vT,vN,vP;void main(){float a=vS*(1.-smoothstep(.05,.2,abs(dot(normalize(vN),normalize(vP)))));if(a<.01)discard;gl_FragColor=vec4(vT,a);}'}));
   m.frustumCulled=false;m.renderOrder=1;gruppo.add(m);const M=V*V*3;
-  return()=>{let o=0;for(const{pos,nor}of pan)for(const[a,b]of q){const k=(b*V+a)*3;for(let c=0;c<3;c++,o++){p[o]=(pos[k+c]+pos[k+c+M])/2;r[o]=nor[k+c+M]}}
+  const cc=((V>>1)*V+(V>>1))*3,vicino=i=>{const a=pan[i].pos,b=pan[i+1].pos;return Math.hypot(a[cc]-b[cc],a[cc+1]-b[cc+1],a[cc+2]-b[cc+2])};
+  return()=>{const d=[];for(let i=0;i<N-1;i++)d.push(vicino(i));for(let i=0;i<N;i++)sola.fill(smooth((Math.min(d[i-1]??1e3,d[i]??1e3)-.2)/1.5),i*q.length,(i+1)*q.length);g.attributes.sola.needsUpdate=true;
+    let o=0;for(const{pos,nor}of pan)for(const[a,b]of q){const k=(b*V+a)*3;for(let c=0;c<3;c++,o++){p[o]=(pos[k+c]+pos[k+c+M])/2;r[o]=nor[k+c+M]}}
     g.attributes.position.needsUpdate=g.attributes.normal.needsUpdate=true}})();
 
 /* ---------- percorso del testo ----------
