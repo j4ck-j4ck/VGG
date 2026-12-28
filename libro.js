@@ -559,7 +559,7 @@ function ui(){const p0=st.pos;$('tutela').hidden=!(st.modo==='testo'?st.pos>0&&s
   document.body.classList.toggle('spiega',st.modo==='mappa');
   document.querySelectorAll('#modi button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===st.modo));
   const mp=st.modo==='mappa';$('dove').textContent=scritta();$('fasce').hidden=$('gira').hidden=$('ruota').hidden=$('perc').hidden=!mp;$('perc').setAttribute('aria-pressed',perc.on);$('disp').hidden=st.modo!=='testo'||p0===0||p0===19;
-  document.querySelectorAll('#fasce [data-r]').forEach(b=>b.setAttribute('aria-pressed',accesa(+b.dataset.r)));$('intero').setAttribute('aria-pressed',[0,1,2,3].every(accesa));
+  document.querySelectorAll('#fasce [data-r]').forEach(b=>b.setAttribute('aria-pressed',accesa(+b.dataset.r)));
   $('ind').firstElementChild.style.transform=mp?'':'rotate(-90deg)';$('ava').firstElementChild.style.transform=mp?'rotate(180deg)':'rotate(90deg)';$('ind').disabled=mp?st.ta===0:st.pos===0;$('ava').disabled=mp?st.tb===3:st.pos===(st.modo==='testo'?19:18);
 }
 function avviso(t){const a=$('aiuto');a.style.opacity=1;a.textContent=t;clearTimeout(aiuto.h);aiuto.h=setTimeout(()=>a.style.opacity=0,6500)}
@@ -584,7 +584,6 @@ document.querySelectorAll('#fasce [data-r]').forEach(b=>{const r=+b.dataset.r;
   b.onclick=()=>{const s=[0,1,2,3].filter(q=>q===r?!accesa(q):accesa(q));if(!s.length)return;const a=s[0],z=s.at(-1),off=[0,1,2,3].map(q=>+(q>a&&q<z&&!s.includes(q)));
     apriFasce(a,z,s.includes(st.fuoco)?st.fuoco:s.includes(r)?r:off[1]&&!off[2]?z:a);st.off=off;cambia()};
   b.ondblclick=()=>apriFasce(r,r)});
-$('intero').onclick=()=>apriFasce(0,3);
 /* sul touch il nome compare al tocco e poi il menu si richiude */
 for(const m of document.querySelectorAll('.menu.icone')){let h;m.addEventListener('pointerup',e=>{const b=e.target.closest('button');if(!b||e.pointerType==='mouse')return;
   document.querySelectorAll('.aperto,.nome').forEach(x=>x.classList.remove('aperto','nome'));m.classList.add('aperto');b.classList.add('nome');clearTimeout(h);h=setTimeout(()=>{m.classList.remove('aperto');b.classList.remove('nome')},1900)})}
