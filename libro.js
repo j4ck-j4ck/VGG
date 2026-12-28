@@ -115,7 +115,7 @@ function giraPerc(dt){ // true se c'e' qualcosa da ridisegnare
 const fogli=[[[0]],[[0,1]]];
 for(let i=1;i<35;i+=2)fogli[0].push([i,i+1]); fogli[0].push([35]);
 for(let i=2;i<36;i+=2)fogli[1].push([i,i+1]);
-const st={modo:'testo',pos:0,mpos:{testo:0,grafica:0},faccia:0, par:0,asse:'L',t:Array(19).fill(0),q:0,p:0,f:0,psi:0,eng:0,a:0,b:0,op:null,ta:0,tb:3,fuoco:0,gir:0,l:[1,1,1],anc:0,v:[],nb:0,chiude:false,rig:Array(19).fill(false)};
+const st={modo:'testo',pos:0,mpos:{testo:0,grafica:0},faccia:0, par:0,asse:'L',t:Array(19).fill(0),q:0,p:0,f:0,psi:0,eng:0,a:0,b:0,op:null,ta:0,tb:3,fuoco:0,gir:0,l:[1,1,1],k:[0,0,0,0],off:[0,0,0,0],anc:0,v:[],nb:0,chiude:false,rig:Array(19).fill(false)};
 let presa=null,sporco=true,vel=1,velM=1,anima=false,comando=0; const vc={x:0,y:0,z:0,d:0,yaw:0,pit:0};
 const asseDi=(par,pos)=>{if(!par)return'L';const h=2*pos-1;return h===9||h===25?'B':h===17?'T':'R'};
 const quanti=()=>fogli[st.par].length;
@@ -242,23 +242,43 @@ function telaio(i,c){
 const fuori=r=>{let v=1;for(let k=Math.min(r,st.anc);k<Math.max(r,st.anc);k++)v*=smooth(st.l[k]);return v};
 const RC=Math.cos(RES)*W, quotaB=m=>((m%2)+2)%2===0?W*Math.sin(RES):0; // quota della carta al bordo tra due pagine
 /* fisarmonica della fascia legata alla piega n: per ogni pagina, da dove parte e dove arriva (s dalla pagina di raccordo in fuori, v verso chi guarda) */
-function fisarmonica(n,t,sg){
-  const ce=n===1?0:7,u=clamp((t-.06)/.94),F=[0,1,2,3,4].map(p=>onda(u,(4-p)/4,PI-RES,0,.32,.44)),a0=F[4],G=[];let s=0,v=0;
+function fisarmonica(n,t,sg,ul=4){
+  const ce=n===1?0:7,u=clamp((t-.06)/.94),F=[0,1,2,3,4].map(p=>onda(u,Math.max(0,ul-p)/ul,PI-RES,0,.32,.44)),a0=F[ul],G=[];let s=0,v=0;
   for(let d=0;d<10;d++){
     const m0=ce?8-d:d,m1=ce?7-d:d+1,A=[d*RC,sg*quotaB(m0)],b=Math.atan2(sg*(quotaB(m1)-quotaB(m0)),RC);
     if(!d){G.push([A[0],A[1],1,0,A[0],A[1],0]);s=RC;v=sg*quotaB(m1);continue}
     const f=F[(d-1)>>1],su=d%2===1,k=smooth((f-PI/2)/(PI/2-RES)),be=lerp(su?PI-f:f>=PI/2?f-PI:-f,b,k*k*k);
-    if(a0<=PI/2){const o=su?0:W,e=PI-a0;G.push([A[0],A[1],Math.cos(be-b),Math.sin(be-b),RC+o*Math.cos(e)+Math.sin(a0)*d*T,sg*quotaB(ce?7:1)+o*Math.sin(e)+Math.cos(a0)*d*T,ombraP(a0)]);continue}
-    s+=T*spess(f);G.push([A[0],A[1],Math.cos(be-b),Math.sin(be-b),s,v,ombraP(f)]);s+=W*Math.cos(be);v+=W*Math.sin(be);
+    if(a0<=PI/2){const o=su?0:W,e=PI-a0;G.push([A[0],A[1],Math.cos(be-b),Math.sin(be-b),RC+o*Math.cos(e)+Math.sin(a0)*d*T,sg*quotaB(ce?7:1)+o*Math.sin(e)+Math.cos(a0)*d*T,ombraP(a0),be,b]);continue}
+    s+=T*spess(f);G.push([A[0],A[1],Math.cos(be-b),Math.sin(be-b),s,v,ombraP(f),be,b]);s+=W*Math.cos(be);v+=W*Math.sin(be);
   }
   return G;
 }
+/* un parallelo di mezzo raccolto su un lato: le sue pagine si chiudono a fisarmonica sotto quella dell'aletta (k = quanto);
+   cio' che viene dopo resta attaccato all'ultima pagina e si volta con lei, incurvandosi */
+const NC=60;
+function raccolta(r,sg){
+  const giu=r>st.anc,l=giu?r-1:r,k=st.k[r],G=fisarmonica(l,1-k,-sg,3),g=G[7],v=clamp((g[7]-g[8])/(PI-g[8])),th=[],cx=[g[4]],cz=[g[5]],ds=10*RC/NC;
+  const sp=sg<0?1.15*W*Math.sin(RES)*smooth(clamp((k-.45)/.4)):0;
+  for(let n=0;n<=NC;n++)th.push(PI*clamp(v+.3*Math.sin(PI*v)*smooth(n/NC*1.3>1?1:n/NC*1.3)));
+  for(let n=0;n<NC;n++){const h=(th[n]+th[n+1])/2;cx.push(cx[n]-Math.cos(h)*ds);cz.push(cz[n]-Math.sin(h)*ds)}
+  return{ce:l===1?0:7,s2:-sg,G,th,cx,cz,ds,sp};
+}
+function raccogli(R,i,r){
+  const v=R.ce?-1:1,s=R.ce?8*RC-P[0]:P[0],w=R.s2*P[2],a=v*P[3],b=R.s2*P[5],mia=riga(i)===r,d=mia?Math.abs(colonna(i)-R.ce):7;
+  if(mia&&!d)return;const g=R.G[d];let S,w2,c,n;
+  if(mia||s>=7*RC){c=g[2];n=g[3];S=g[4]+(s-g[0])*c-(w-g[1])*n;w2=g[5]+(s-g[0])*n+(w-g[1])*c}
+  else{const u=(7*RC-s)/R.ds,m=Math.min(NC-1,u|0),q=u-m,h=lerp(R.th[m],R.th[m+1],q),e=w-g[1];c=Math.cos(h);n=Math.sin(h);S=lerp(R.cx[m],R.cx[m+1],q)-e*n;w2=lerp(R.cz[m],R.cz[m+1],q)+e*c}
+  if(mia)P[6]*=1-.18*g[6]*(d%2?1-clamp((s-g[0])/W):clamp((s-g[0])/W));
+  P[0]=R.ce?8*RC-S:S;P[2]=R.s2*(w2+R.sp);P[3]=v*(a*c-b*n);P[5]=R.s2*(a*n+b*c);
+}
+/* quante volte una fascia e' stata voltata dai paralleli raccolti tra lei e quella ferma */
+const voltata=r=>{let v=0;for(let q=1;q<3;q++)if(q>Math.min(r,st.anc)&&q<Math.max(r,st.anc))v+=smooth(st.k[q]);return v>1?2-v:v};
 function preparaFasce(){
   const o=st.op,c={o,fh:PI,fT:Array(6).fill(PI),fu:1-st.f,sg:st.f>.5?1:-1};
   if(o){c.fT=c.fT.map((_,s)=>onda(o.t,s/5,PI-RES,0,.3,.46));c.fh=c.fT[0]}
   /* misura di cio' che si vede: cambia con dolcezza insieme alle pieghe */
-  else{const e=Math.max(fuori(0),fuori(3));let su=0,giu=0;for(let r=0;r<4;r++)if(r<st.anc)su+=fuori(r);else if(r>st.anc)giu+=fuori(r);
-    c.box=[-2*RC*e,8*RC,(3-st.anc-giu)*H,(4-st.anc+su)*H];
+  else{const e=Math.max(fuori(0)*(1-voltata(0)),fuori(3)*(1-voltata(3))),de=Math.max(fuori(0)*voltata(0),fuori(3)*voltata(3));let su=0,giu=0;for(let r=0;r<4;r++)if(r<st.anc)su+=fuori(r);else if(r>st.anc)giu+=fuori(r);
+    c.rac=st.k.map((k,r)=>k>0?raccolta(r,c.sg):null);c.box=[-2*RC*e,(8+2*de)*RC,(3-st.anc-giu)*H,(4-st.anc+su)*H];
     c.fis=st.l.map((t,n)=>t>0&&t<1?fisarmonica(n,t,c.sg):null)}
   return c;
 }
@@ -296,6 +316,7 @@ function fasce(c,i,X,Y){
       /* negli ultimi istanti il pacchetto si adagia, parallelo, dietro la pagina di raccordo */
       if(t<.12){const nn=Math.abs(i-(giu?ultimo[r-1]:primo[r+1])),B=smooth(1-t/.12),m=x/RC,k=Math.floor(m),cu=Q.arco*pan[giu?ultimo[r-1]:primo[r+1]].arco*Math.sin(PI*clamp(m-k));
         z=sg*lerp(sg*z+P[8],-nn*T+sg*(lerp(quotaB(k),quotaB(k+1),m-k)+cu),B);P[8]=0}
+      const R=c.rac[r];if(R){P[0]=x;P[2]=z;P[3]=nx;P[5]=nz;raccogli(R,i,r);x=P[0];z=P[2];nx=P[3];nz=P[5]}
       r+=giu?-1:1;
     }
   }
@@ -358,7 +379,7 @@ function aggiorna(){
   }
   if(mp){cuci();for(const p of pan)p.g.attributes.position.needsUpdate=p.g.attributes.normal.needsUpdate=p.g.attributes.color.needsUpdate=true}
   const mx=(ax+bx)/2,my=(ay+by)/2,r=Math.hypot(bx-ax,by-ay)/2+(bz-suolo)*1.1+2,alto=smooth((bz-suolo-1.5)/26);
-  pavMat.opacity=ombraBase*(1-.62*alto);
+  pavMat.opacity=ombraBase*(1-.62*alto)*(1-.6*smooth((bz-suolo-26)/70));
   for(const l of luci){const sc=l.shadow.camera;l.target.position.set(mx,suolo,-my);l.position.set(mx+r*l.userData.a,suolo+r*1.7,-my+r*l.userData.b);
     sc.left=sc.bottom=-r;sc.right=sc.top=r;sc.near=.1;sc.far=r*4;sc.updateProjectionMatrix();
     l.shadow.radius=clamp(150/r,1.6,7)*(1+1.6*alto);l.shadow.bias=-.0004;l.shadow.normalBias=.014*r/20}
@@ -393,8 +414,8 @@ function visibili(){
   if(st.eng===1&&(st.q<1||st.p<.98)||st.op)return[];
   const l=[];for(let i=0;i<N;i++){const a=pan[i].pos,k=((G/2)*V+G/2)*3;v3.set(a[k],a[k+1],a[k+2]);const d=v3.distanceTo(cam.position);v3.project(cam);
     const px=W/(2*d*Math.tan(cam.fov*PI/360))*innerHeight, sx=px/innerWidth*2;
-    if(px>210&&Math.abs(v3.x)<1+sx&&Math.abs(v3.y)<1+px*1.4/innerHeight*1.2)l.push([Math.hypot(v3.x,v3.y),(st.f>.5?'f':'b')+i,i]);}
-  return l.filter(e=>st.eng===1||(e[2]>=primo[st.a]&&e[2]<=ultimo[st.b])).sort((a,b)=>a[0]-b[0]).map(e=>e[1]);
+    if(px>210&&Math.abs(v3.x)<1+sx&&Math.abs(v3.y)<1+px*1.4/innerHeight*1.2)l.push([Math.hypot(v3.x,v3.y),((st.f>.5)!==(st.eng===2&&voltata(riga(i))>.5)?'f':'b')+i,i]);}
+  return l.filter(e=>st.eng===1||(e[2]>=primo[st.a]&&e[2]<=ultimo[st.b]&&(st.k[riga(e[2])]<1||e[2]===17||e[2]===18||e[2]===10||e[2]===25))).sort((a,b)=>a[0]-b[0]).map(e=>e[1]);
 }
 
 /* ---------- camera ---------- */
@@ -405,7 +426,7 @@ function quadro(){ // inquadratura di partenza per ogni stato
   /* l'inquadratura cresce insieme al foglio */
   const apertura=()=>{const a=smooth(clamp(st.p*1.15)),b=smooth(st.q);w=lerp(2.2*W,10*W,a);h=lerp(1.5*H,4*H,b);p=lerp(1.02,1.32,a);if(stretto()){ya=PI/2*a;const s=Math.sin(ya),k=Math.cos(ya);[w,h]=[w*k+h*s,w*s+h*k]}};
   if(st.modo==='mappa'){ if(!modoPronto()){w=W*2;h=H*1.4;p=.8}
-    else{const nr=st.tb-st.ta+1,es=st.op&&st.op.k==='esce'?Math.sin(PI*st.op.t):0;w=lerp((st.ta===0||st.tb===3?10:8)*W,11*W,es);h=Math.min(4,nr+.8*es)*H;
+    else{const nr=st.tb-st.ta+1,es=st.op&&st.op.k==='esce'?Math.sin(PI*st.op.t):0;w=lerp((st.ta===0||st.tb===3?10:8)*W+(st.off.some(o=>o)&&st.ta===0&&st.tb===3&&!(st.off[1]&&st.off[2])?2*W:0),11*W,es);h=Math.min(4,nr+.8*es)*H;
       if(st.eng===2&&!st.op&&(st.a<st.ta||st.b>st.tb||st.a>st.ta||st.b<st.tb)){w=10*W;h=(Math.max(st.b,st.tb)-Math.min(st.a,st.ta)+1)*H} // si avvicina solo a pieghe finite
       p=lerp(1.32,1.02,es);if(st.eng===1)apertura();else if(stretto()){ya=PI/2;[w,h]=[h,w]}}}
   else{const F=fogli[st.par],n=st.pos; if(st.eng===1)apertura();else if(inMappa()){w=10*W;h=4*H;p=1.1}
@@ -420,7 +441,7 @@ function quadro(){ // inquadratura di partenza per ogni stato
     dd=Math.max(h*Math.sin(p)/2/tn/alto,w/2/tn/cam.aspect/largo)+h*(basso()?.1:.18);
   /* mentre il foglio si volta la camera arretra appena quanto serve */
   const v=Math.sin(PI*st.f);
-  return{x,y,z:0,d:dd*(1+.78*v),yaw:ya-(st.op?.07*Math.sin(PI*st.op.t):0),pit:p};
+  return{x,y,z:0,d:dd*(1+.78*v+.34*(st.eng===2?Math.max(0,...st.k.map(k=>Math.sin(PI*k))):0)),yaw:ya-(st.op?.07*Math.sin(PI*st.op.t):0),pit:p};
 }
 function mira(){const q=quadro();co.x=q.x+panx;co.y=q.y+pany;co.d=q.d/zoom;co.yaw=q.yaw+yaw;co.pit=clamp(pit??(q.pit+.25*smooth((zoom-1)/1.4)),.18,1.55)}
 function centra(){zoom=1;panx=pany=0;pit=null} // intero e al centro, senza perdere la rotazione scelta
@@ -436,7 +457,7 @@ const modoPronto=()=>st.t.every(t=>t===0);
 function vai(dt){
   const D=quieto?20:.72*vel; let m=false;
   const verso=(k,o,dur)=>{const a=st[k];if(a===o)return false;const s=dt*D/dur;st[k]=a<o?Math.min(o,a+s):Math.max(o,a-s);m=true;return true};
-  const tutte=st.ta===0&&st.tb===3;
+  const tutte=st.ta===0&&st.tb===3&&!st.off.some(o=>o);
   if(st.modo==='mappa'){
     if(st.eng===0){
       if(!modoPronto()){chiudi(dt*D);m=true}
@@ -446,7 +467,7 @@ function vai(dt){
       verso('q',1,2);if(st.q>.975)verso('p',1,3.4);const ok=st.q===1&&st.p===1;if(tutte){if(st.p>.9)verso('f',st.faccia,2.3);if(ok&&(st.f===0||st.f===1))verso('psi',giro_(),1.6)}else if(ok&&(st.f===0||st.f===1)){st.eng=2;st.a=0;st.b=3;st.op=null;st.l=[1,1,1];st.anc=clamp(st.fuoco,st.ta,st.tb);m=true}else if(ok)verso('f',st.f>.5?1:0,2.3)
     }else m=muovi(dt*D,verso,st.ta,st.tb,false)||m;
   }else if(st.eng===2){m=true;
-    if(!st.op&&st.l.every(t=>t===1)){if(!verso('psi',0,1.2)){st.eng=1;st.q=st.p=1}}
+    if(st.k.some(k=>k>0))stendi(dt*D,()=>0);else if(!st.op&&st.l.every(t=>t===1)){if(!verso('psi',0,1.2)){st.eng=1;st.q=st.p=1}}
     else{const r=clamp(st.fuoco,st.a,st.b);if(!muovi(dt*D,verso,r,r,true)&&st.op===null){st.eng=0;st.op=null;st.f=st.psi=0}}
   }else if(st.eng===1){m=true;if(!verso('psi',0,1.3)){verso('f',0,1.9);if(st.f<.14)verso('p',0,2.8);if(st.p<.02)verso('q',0,1.7);if(!st.f&&!st.p&&!st.q)st.eng=0}}
   else{
@@ -477,10 +498,18 @@ function vai(dt){
 const giro_=()=>((st.faccia===1&&!(st.ta===0&&st.tb===3)?st.fuoco%2:0)+st.gir)%2;
 /* porta le fasce aperte a ta..tb. Ogni piega ha il suo tempo: si sovrappongono, ma le esterne si chiudono prima e si aprono dopo.
    rientra: la fascia rimasta torna nel libro */
+/* paralleli di mezzo: si raccolgono e si ridistendono */
+function stendi(dt,meta){let m=false;for(const r of[1,2]){const o=meta(r),k=st.k[r];if(k!==o){m=true;st.k[r]=k<o?Math.min(o,k+dt/3.6):Math.max(o,k-dt/3.6)}}return m}
 function muovi(dt,verso,ta,tb,rientra){
   const o=st.op;
   if(o){o.t=clamp(o.t+(rientra?-dt:dt)/3);if(o.t===1){st.op=null;return true}if(o.t===0){st.op=null;return false}return true}
-  const A=st.anc,lontana=A<ta?ta:A>tb?tb:A,l0=st.l.slice();let m=false;
+  const A=st.anc,via=r=>+(!rientra&&!!st.off[r]&&r>ta&&r<tb),v1=via(1),v2=via(2);
+  /* sta ferma la parte piu' grande: si volta una fascia sola */
+  const lontana=v1&&!v2&&A<2?2:v2&&A>1?(v1?ta:1):v1&&v2&&A!==ta?ta:A<ta?ta:A>tb?tb:A,l0=st.l.slice();let m=false;
+  /* si riapre il parallelo raccolto solo se la piega da muovere sta oltre */
+  const oltre=n=>[1,2].some(r=>st.k[r]>0&&(n>=A?r>A&&r<=n:r<A&&r>n));
+  if(st.k.some(k=>k>0)&&(lontana!==A||l0.some((v,n)=>v!==+(n>=ta&&n<tb)&&oltre(n)))){stendi(dt,()=>0);return true}
+  if((st.k[1]>0&&!v1)||(st.k[2]>0&&!v2)){stendi(dt,r=>Math.min(via(r),st.k[r]));return true}
   /* se la fascia ferma non serve piu', prima si apre la strada verso quella nuova */
   const meta=n=>+(lontana!==A&&n>=Math.min(A,lontana)&&n<Math.max(A,lontana)||n>=ta&&n<tb);
   for(let n=0;n<3;n++){const g=meta(n),v=l0[n];if(v===g)continue;m=true;
@@ -492,7 +521,7 @@ function muovi(dt,verso,ta,tb,rientra){
   let a=st.anc,b=st.anc;while(a>0&&st.l[a-1]>.5)a--;while(b<3&&st.l[b]>.5)b++;st.a=a;st.b=b;
   if(m)return true;
   if(rientra){if(verso('f',1,2.1)||verso('psi',st.anc%2,1.4))return true;st.op={k:'esce',r:st.anc,t:1};return true}
-  return verso('f',st.faccia,2.3)||verso('psi',giro_(),1.6);
+  return verso('f',st.faccia,2.3)||verso('psi',giro_(),1.6)||stendi(dt,via);
 }
 function chiudi(dt){const fermo=st.t.every(t=>t===0||t===1);if(fermo)st.rig.fill(true);for(let j=0;j<st.t.length;j++)st.t[j]=Math.max(0,st.t[j]-dt/.95)}
 
@@ -504,9 +533,10 @@ const nomiG=[[7,'Gli Epalusi'],[11,'Nel Paese di Hebboria'],[16,'La Gabedra'],[1
  addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;clearTimeout(via);spegni();const b=e.target.closest&&e.target.closest('button,summary,a');if(b&&!b.disabled){acceso=b;b.classList.add('tocco')}},true);
  addEventListener('pointerup',()=>{clearTimeout(via);via=setTimeout(spegni,220)},true);addEventListener('pointercancel',spegni,true)}
 const FASCE=['1° parallelo','2° parallelo','3° parallelo','4° parallelo'];
+const accesa=r=>r>=st.ta&&r<=st.tb&&!st.off[r];
 function scritta(){
   const p=st.pos,F=st.modo==='testo'?19:18;
-  if(st.modo==='mappa'){const a=st.ta,b=st.tb;return a===0&&b===3?'Foglio intero':(a===b?FASCE[a]+', ':(stretto()?'Pagine ':'Atlante, pagine '))+`${2+a*8}–${9+b*8}`}
+  if(st.modo==='mappa'){const a=st.ta,b=st.tb;if(st.off.some(o=>o))return'Paralleli '+[0,1,2,3].filter(accesa).map(r=>r+1).join(', ').replace(/, (\d)$/,' e $1');return a===0&&b===3?'Foglio intero':(a===b?FASCE[a]+', ':(stretto()?'Pagine ':'Atlante, pagine '))+`${2+a*8}–${9+b*8}`}
   if(!p)return'Copertina'; if(p===F)return'Quarta di copertina';
   if(st.modo==='testo'){const h=2*p-2;return h===0?'Introduzione':h===34?'Colophon':`Pagine ${h}–${h+1}`}
   return`Suminagashi, ${p} di 17`;
@@ -515,7 +545,7 @@ function ui(){const p0=st.pos;$('tutela').hidden=!(st.modo==='testo'?st.pos>0&&s
   document.body.classList.toggle('spiega',st.modo==='mappa');
   document.querySelectorAll('#modi button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===st.modo));
   const mp=st.modo==='mappa';$('dove').textContent=scritta();$('fasce').hidden=$('gira').hidden=$('ruota').hidden=$('perc').hidden=!mp;$('perc').setAttribute('aria-pressed',perc.on);$('disp').hidden=st.modo!=='testo'||p0===0||p0===19;
-  document.querySelectorAll('#fasce [data-r]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.r>=st.ta&&+b.dataset.r<=st.tb));
+  document.querySelectorAll('#fasce [data-r]').forEach(b=>b.setAttribute('aria-pressed',accesa(+b.dataset.r)));$('intero').disabled=[0,1,2,3].every(accesa);
   $('ind').firstElementChild.style.transform=mp?'':'rotate(-90deg)';$('ava').firstElementChild.style.transform=mp?'rotate(180deg)':'rotate(90deg)';$('ind').disabled=mp?st.ta===0:st.pos===0;$('ava').disabled=mp?st.tb===3:st.pos===(st.modo==='testo'?19:18);
 }
 function avviso(t){const a=$('aiuto');a.style.opacity=1;a.textContent=t;clearTimeout(aiuto.h);aiuto.h=setTimeout(()=>a.style.opacity=0,6500)}
@@ -526,18 +556,21 @@ function passoA(p){const F=st.modo==='testo'?19:18;p=clamp(p,0,F);if(capovolto){
 const rigaDi=p=>riga(clamp(2*p-2,0,35));
 function modo(m,r0){if(m===st.modo)return;if(st.modo!=='mappa')st.mpos[st.modo]=st.pos;
   const da=st.modo;st.modo=m;capovolto=false;azzera();
-  if(m==='mappa'){st.faccia=da==='testo'?1:0;st.gir=0;st.ta=r0===undefined?0:r0;st.tb=r0===undefined?3:r0;st.fuoco=r0||0}
+  if(m==='mappa'){st.faccia=da==='testo'?1:0;st.gir=0;st.off=[0,0,0,0];st.ta=r0===undefined?0:r0;st.tb=r0===undefined?3:r0;st.fuoco=r0||0}
   else{st.pos=st.mpos[m]||1;if(m==='testo'&&da==='mappa'&&rigaDi(st.pos)!==st.fuoco)st.pos=(2+8*st.fuoco)/2+1}
   cambia();aiuto()}
 document.querySelectorAll('#modi button').forEach(b=>b.onclick=()=>modo(b.dataset.m));
-function apriFasce(a,b,f){a=clamp(a,0,3);b=clamp(b,a,3);st.ta=a;st.tb=b;st.fuoco=clamp(f??a,a,b);st.gir=0;azzera();cambia()}
+function apriFasce(a,b,f){a=clamp(a,0,3);b=clamp(b,a,3);st.ta=a;st.tb=b;st.off=[0,0,0,0];st.fuoco=clamp(f??a,a,b);st.gir=0;azzera();cambia()}
 const scorri=d=>{const a=st.ta+d,b=st.tb+d;if(a<0||b>3)return;apriFasce(a,b,d>0?b:a)};
 const avanti=d=>st.modo==='mappa'?scorri(d):passoA(st.pos+d);
 $('ava').onclick=()=>avanti(1);$('ind').onclick=()=>avanti(-1);
 $('disp').onclick=()=>modo('mappa',rigaDi(st.pos));
-document.querySelectorAll('#fasce [data-r]').forEach(b=>b.onclick=()=>{const r=+b.dataset.r,{ta:a,tb:z}=st;
-  if(r>=a&&r<=z){if(a===z)return;if(r===a)apriFasce(a+1,z);else if(r===z)apriFasce(a,z-1);else apriFasce(r,r)}
-  else if(r<a)apriFasce(r,z,r);else apriFasce(a,r,r)});
+/* ogni parallelo si accende e si spegne da solo; con due clic resta soltanto quello */
+document.querySelectorAll('#fasce [data-r]').forEach(b=>{const r=+b.dataset.r;
+  b.onclick=()=>{const s=[0,1,2,3].filter(q=>q===r?!accesa(q):accesa(q));if(!s.length)return;const a=s[0],z=s.at(-1),off=[0,1,2,3].map(q=>+(q>a&&q<z&&!s.includes(q)));
+    apriFasce(a,z,s.includes(st.fuoco)?st.fuoco:s.includes(r)?r:off[1]&&!off[2]?z:a);st.off=off;cambia()};
+  b.ondblclick=()=>apriFasce(r,r)});
+$('intero').onclick=()=>apriFasce(0,3);
 /* sul touch il nome compare al tocco e poi il menu si richiude */
 for(const m of document.querySelectorAll('.menu.icone')){let h;m.addEventListener('pointerup',e=>{const b=e.target.closest('button');if(!b||e.pointerType==='mouse')return;
   document.querySelectorAll('.aperto,.nome').forEach(x=>x.classList.remove('aperto','nome'));m.classList.add('aperto');b.classList.add('nome');clearTimeout(h);h=setTimeout(()=>{m.classList.remove('aperto');b.classList.remove('nome')},1900)})}
@@ -565,7 +598,7 @@ $('nota').onclick=()=>{const d=$('diritti'),o=d.hidden;d.hidden=!o;$('nota').set
 let capovolto=false;
 function voce(i,n,lato,id,k){const b=document.createElement('button');b.innerHTML='<span></span><span></span>';b.children[0].textContent=n;b.children[1].textContent=lato?'':(i===1?'':i);
   b.onclick=()=>{menu(false);const testo=!lato;
-    if(st.modo==='mappa'){st.faccia=lato?0:1;const r=riga(i);if(r<st.ta||r>st.tb)apriFasce(r,r);azzera();st.fuoco=r;
+    if(st.modo==='mappa'){st.faccia=lato?0:1;const r=riga(i);if(r<st.ta||r>st.tb)apriFasce(r,r);else if(st.off.some(o=>o))apriFasce(st.ta,st.tb,r);azzera();st.fuoco=r;
       /* la fascia capovolta: si ruota tutto il leporello finche' il testo e' dritto */
       const intero=st.ta===0&&st.tb===3;st.gir=testo&&intero?r%2:0;
       const largo=st.ta===0||st.tb===3,[pi,u,v]=(lato?window.VOCIG:window.VOCI)[k]||[i,.5,.5],rr=riga(pi),ux=rr%2?1-u:u,vy=rr%2?1-v:v,x=(colonna(pi)+ux-(largo?3:4))*W,y=((st.ta+st.tb)/2-rr-.5+vy)*H,g=giro_()?-1:1;
