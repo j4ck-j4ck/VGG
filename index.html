@@ -35,6 +35,7 @@ svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:
 @media(hover:hover){.icone:hover{z-index:3}.icone:hover .et{max-width:190px;opacity:1;padding:0 6px 0 11px}}
 #marchio{left:20px;top:20px;border-radius:32px}#marchio button{min-height:50px;min-width:50px;padding:0 9px;border-radius:26px}
 #marchio button{min-height:46px;min-width:46px;padding:0 11px}
+.i{flex:none;width:24px;text-align:center;font:italic 500 31px/24px "Cormorant Garamond",Garamond,Georgia,serif;transform:translateY(-2px)}
 /* monogramma: fermo, sempre visibile */
 #mono{position:fixed;left:50%;top:20px;transform:translateX(-50%);width:32px;height:32px;border-radius:50%;background:var(--carta);box-shadow:0 3px 14px var(--ombra);display:grid;place-items:center;z-index:3;pointer-events:none}
 #mono img{display:block;width:17px;height:15px;object-fit:contain;transform:translateY(-1px)}.scuro #mono img{filter:invert(1)}
@@ -53,7 +54,7 @@ svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:
 #storia .testo{padding-top:4px;padding-bottom:14px;animation:apparve .35s ease-out}#storia .voci2{padding-top:0;padding-bottom:6px}@keyframes apparve{from{opacity:0;transform:translateY(-6px)}}@media (prefers-reduced-motion:reduce){#storia .testo{animation:none}#storia summary::after{transition:none}}
 #storia p{margin:0 0 12px;line-height:1.36;hyphens:auto}#storia p:last-child{margin-bottom:0}#storia .fine{margin:18px 0 0}#leggi{margin-top:20px}
 #storia small{display:block;font-size:14px;line-height:1.3;color:var(--soft);margin-top:18px}
-#nota{position:relative;display:grid!important;place-items:center;width:24px;height:24px;min-width:0;min-height:0;padding:0;margin-top:10px;border:1px solid currentColor;border-radius:50%;font-size:15px;font-style:italic;font-weight:600;line-height:1;color:var(--soft)}#nota::after{content:"";position:absolute;inset:-10px}#nota[aria-expanded=true]{background:var(--ink);color:var(--carta);border-color:var(--ink)}#storia #diritti{margin-top:10px}
+#nota{position:relative;display:grid!important;place-items:center;width:24px;height:24px;min-width:0;min-height:0;padding:0;margin-top:10px;border:1px solid currentColor;border-radius:50%;font:italic 500 18px/1 "Cormorant Garamond",Garamond,Georgia,serif;color:var(--soft);padding-bottom:3px}#nota::after{content:"";position:absolute;inset:-10px}#nota[aria-expanded=true]{background:var(--ink);color:var(--carta);border-color:var(--ink)}#storia #diritti{margin-top:10px}
 #leggi{background:var(--ink);color:var(--carta);margin-top:18px;padding:0 22px}#leggi:hover{background:var(--rosso);color:var(--carta)}
 #tesi{position:fixed;inset:0;background:var(--letto);overflow:auto;z-index:9;touch-action:pan-x pan-y pinch-zoom}
 #tesi div{display:grid;gap:18px;justify-items:center;padding:24px 16px 60px;min-width:min-content}#tesi img{display:block;width:min(1180px,calc(100vw - 32px));height:auto;background:#fff;box-shadow:0 4px 22px #1d232626}#tesi img:is(:first-of-type,:last-of-type){width:min(620px,calc(100vw - 32px))}
@@ -92,7 +93,7 @@ body:has(.pannello:not([hidden])) :is(.menu,#aiuto):not(.pannello,:has([aria-exp
 @media(max-height:372px){#vista{max-height:calc(100vh - 66px);overflow-y:auto;scrollbar-width:none}}
 </style>
 <canvas id="c" tabindex="0" aria-label="Libro in tre dimensioni. Frecce sinistra e destra per sfogliare."></canvas>
-<div id="marchio" class="menu col icone"><button id="logo" aria-expanded="false" aria-controls="storia"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.500v.01"/></svg><span class="et">Informazioni</span></button></div>
+<div id="marchio" class="menu col icone"><button id="logo" aria-expanded="false" aria-controls="storia"><span class="i" aria-hidden="true">i</span><span class="et">Informazioni</span></button></div>
 <div id="mono"><img src="monogramma.png" alt="Monogramma di Giacomo Assi"></div>
 <section id="storia" class="menu pannello" aria-label="Informazioni" hidden>
  <details name="voci"><summary><h2>Concept</h2></summary><div class="testo"><p>Il volume è l’esito di una tesi di laurea dedicata all’universo espressivo di Henri Michaux, autore che si è mosso tra letteratura e arti visive ponendo al centro della propria ricerca l’indagine dell’interiorità umana. Il progetto propone una nuova edizione di <i>Viaggio in Gran Garabagna</i>, concepita come libro visivo.</p>
@@ -121,24 +122,22 @@ body:has(.pannello:not([hidden])) :is(.menu,#aiuto):not(.pannello,:has([aria-exp
 <p id="aiuto" role="status"></p>
 <p id="tutela" class="menu" hidden>Testi oscurati a tutela del diritto d’autore</p>
 <div id="fasce" class="menu col icone" role="group" aria-label="Fasce aperte" hidden>
- <button data-r="0" aria-label="Spiega 1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9.5h19v5h-19zM7.2 9.5v5M12 9.5v5M16.8 9.5v5"/></svg><span class="et">Spiega</span><span>1</span></button>
- <button data-r="1" aria-label="Spiega 2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9.5h19v5h-19zM7.2 9.5v5M12 9.5v5M16.8 9.5v5"/></svg><span class="et">Spiega</span><span>2</span></button>
- <button data-r="2" aria-label="Spiega 3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9.5h19v5h-19zM7.2 9.5v5M12 9.5v5M16.8 9.5v5"/></svg><span class="et">Spiega</span><span>3</span></button>
- <button data-r="3" aria-label="Spiega 4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9.5h19v5h-19zM7.2 9.5v5M12 9.5v5M16.8 9.5v5"/></svg><span class="et">Spiega</span><span>4</span></button>
+ <button data-r="0" aria-label="Fascia 1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9.5h19v5h-19zM7.2 9.5v5M12 9.5v5M16.8 9.5v5"/></svg><span class="et">Fascia</span><span>1</span></button>
+ <button data-r="1" aria-label="Fascia 2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9.5h19v5h-19zM7.2 9.5v5M12 9.5v5M16.8 9.5v5"/></svg><span class="et">Fascia</span><span>2</span></button>
+ <button data-r="2" aria-label="Fascia 3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9.5h19v5h-19zM7.2 9.5v5M12 9.5v5M16.8 9.5v5"/></svg><span class="et">Fascia</span><span>3</span></button>
+ <button data-r="3" aria-label="Fascia 4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9.5h19v5h-19zM7.2 9.5v5M12 9.5v5M16.8 9.5v5"/></svg><span class="et">Fascia</span><span>4</span></button>
 </div>
 <div id="modi" class="menu col icone" role="group" aria-label="Sezioni">
- <button data-m="testo" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 10h12M4 14h16M4 18h9"/></svg><span class="et">Testi</span></button>
- <button data-m="grafica" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 20.5c6 .8 9.5-1.5 7.800-5.5S8 7.5 13 6.5" stroke-width="1.9" stroke-dasharray="3 3.3"/><path d="m15.5 3 6 6M21.5 3l-6 6" stroke-width="2"/></svg><span class="et">Percorso</span></button>
- <button data-m="mappa" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5M15 6.5V20"/></svg><span class="et">Spiega</span></button>
+ <button data-m="testo" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 10h12M4 14h16M4 18h9"/></svg><span class="et">Labirinto</span></button>
+ <button data-m="grafica" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 20.5c6 .8 9.5-1.5 7.800-5.5S8 7.5 13 6.5" stroke-width="1.9" stroke-dasharray="3 3.3"/><path d="m15.5 3 6 6M21.5 3l-6 6" stroke-width="2"/></svg><span class="et">Dispersione</span></button>
+ <button data-m="mappa" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5M15 6.5V20"/></svg><span class="et">Atlante</span></button>
 </div>
 <div id="passi" class="menu"><button id="ind" aria-label="Indietro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg></button><span id="dove" aria-live="polite"></span><button id="ava" aria-label="Avanti"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg></button></div>
 <div id="vista" class="menu col icone" role="group" aria-label="Funzioni">
- <button id="disp" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9.5h19v5h-19zM7.2 9.5v5M12 9.5v5M16.8 9.5v5"/></svg><span class="et">Spiega la fascia</span></button>
+ <button id="disp" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9.5h19v5h-19zM7.2 9.5v5M12 9.5v5M16.8 9.5v5"/></svg><span class="et">Apri la fascia</span></button>
  <button id="perc" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 14 7.5-8.5 3 2.700L12 16.5l-3.5.5zM4 20h13"/></svg><span class="et">Evidenzia la lettura</span></button>
  <button id="ruota" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.300-5.400M19.5 3.5v4h-4"/></svg><span class="et">Ruota</span></button>
  <button id="gira" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M9 7 4 9v7l5 2zM15 7l5 2v7l-5 2z"/></svg><span class="et">Volta</span></button>
- <button id="piu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg><span class="et">Avvicina</span></button>
- <button id="meno"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg><span class="et">Allontana</span></button>
  <button id="notte" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.2A8 8 0 0 1 9.800 4.500a8 8 0 1 0 9.700 9.700z"/></svg><span class="et">Sfondo scuro</span></button>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>

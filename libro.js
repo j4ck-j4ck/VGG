@@ -115,7 +115,7 @@ function giraPerc(dt){ // true se c'e' qualcosa da ridisegnare
 const fogli=[[[0]],[[0,1]]];
 for(let i=1;i<35;i+=2)fogli[0].push([i,i+1]); fogli[0].push([35]);
 for(let i=2;i<36;i+=2)fogli[1].push([i,i+1]);
-const st={modo:'testo',pos:0,mpos:{testo:0,grafica:0},faccia:0, par:0,asse:'L',t:Array(19).fill(0),q:0,p:0,f:0,psi:0,eng:0,a:0,b:0,op:null,ta:0,tb:3,fuoco:0,gir:0,v:[],nb:0,chiude:false,rig:Array(19).fill(false)};
+const st={modo:'testo',pos:0,mpos:{testo:0,grafica:0},faccia:0, par:0,asse:'L',t:Array(19).fill(0),q:0,p:0,f:0,psi:0,eng:0,a:0,b:0,op:null,ta:0,tb:3,fuoco:0,gir:0,l:[1,1,1],ex:[1,1],anc:0,v:[],nb:0,chiude:false,rig:Array(19).fill(false)};
 let presa=null,sporco=true,vel=1,velM=1,anima=false,comando=0; const vc={x:0,y:0,z:0,d:0,yaw:0,pit:0};
 const asseDi=(par,pos)=>{if(!par)return'L';const h=2*pos-1;return h===9||h===25?'B':h===17?'T':'R'};
 const quanti=()=>fogli[st.par].length;
@@ -128,7 +128,7 @@ function curva(t,S0,mole){ // profilo di un foglio in rotazione attorno alla pie
     if(i){const m=(a[i]+a[i-1])/2;x[i]=x[i-1]+Math.cos(m)*S0/K;z[i]=z[i-1]+Math.sin(m)*S0/K}}
   return{x,z,a};
 }
-const P=[0,0,0,0,0,0,1,1];
+const P=[0,0,0,0,0,0,1,1,0];
 function preparaLibro(){
   const F=fogli[st.par], fo=new Array(N), S0=st.asse==='L'||st.asse==='R'?W:H; let voltati=0,quota=0;
   F.forEach((f,j)=>{const t=j<st.t.length?st.t[j]:0; for(const i of f){fo[i]=j;voltati+=t}});
@@ -191,6 +191,7 @@ function preparaMappa(){
   c.fu=st.f; return c;
 }
 function mappa(c,i,X,Y){
+  P[8]=0;
   const r=riga(i),j=3-r,odd=r%2; let k; if(r===0)k=9-i;else if(r===1)k=i-10;else if(r===2)k=25-i;else k=i-26;
   const ah=c.F[r][k],xl=odd?W-X:X, yl=odd?H-Y:Y, a1=ah<PI/2?ah:PI-ah, b1=PI-ah, tb=k%2===0;
   /* piega orizzontale */
@@ -235,51 +236,53 @@ function telaio(i,c){
   Q.piega=0;
   const cs=Math.cos(RES),sn=Math.sin(RES),pari=((k%2)+2)%2===0;
   Q.x=k*W*cs;Q.z=pari?W*sn:0;Q.dx=cs;Q.dz=pari?-sn:sn;Q.nx=-Q.dz;Q.nz=cs;
-  if(o&&o.k==='fascia'&&c.fT[5]<PI-RES-1e-6){
-    const ce=o.ce,verso=ce===7?-1:1,linea=(ce===7?7:1)*W*cs, d=Math.abs(k-ce), estr=k===ce;
-    const tn=estr?0:(d-1)>>1,f=c.fT[tn],a=Math.max(RES,su90(f)),b=PI-f;
-    if(estr&&(r===o.r||r===o.vicina)){ // le due pagine unite dalla svolta si alzano insieme
-      const ux=-verso; /* dalla linea verso l'esterno */ metti(linea,0,ux*Math.cos(a),Math.sin(a),ux);return}
-    if(r===o.r){
-      const t=d%2===1; let x=t?0:W*Math.cos(b),z=t?0:W*Math.sin(b);
-      if(c.fT[0]<=PI/2){x+=Math.sin(f)*d*T;z+=Math.cos(f)*d*T}else{x+=(d-2*tn)*T*spess(f);for(let j=0;j<tn;j++){const g=c.fT[j];x+=2*(W*Math.cos(PI-g)+T*spess(g))}}
-      const g=t?b:a; metti(linea+verso*x,z,verso*Math.cos(g),t?Math.sin(g):-Math.sin(g),verso);Q.arco=bomba(f);Q.piega=ombraP(f);return}
-  }
 }
-/* da un'origine e una direzione d'uscita al telaio con origine a sinistra; s = verso in cui la pagina si stende */
-function metti(x,z,dx,dz,s){
-  if(s>0){Q.x=x;Q.z=z;Q.dx=dx;Q.dz=dz}else{Q.x=x+W*dx;Q.z=z+W*dz;Q.dx=-dx;Q.dz=-dz}
-  Q.nx=-Q.dz;Q.nz=Q.dx;
-}
+/* Le fasce chiuse restano intere e si ripiegano dietro quella che si guarda, come una cartina.
+   st.l = quanto e' aperta ogni piega tra due fasce, st.ex = i due risguardi, st.anc = la fascia che sta ferma. */
+const giuS=t=>1-smooth(clamp(t)), STRATI=[3,1,1,3];
+const fuori=r=>{let v=1;for(let k=Math.min(r,st.anc);k<Math.max(r,st.anc);k++)v*=smooth(st.l[k]);return v};
 function preparaFasce(){
-  const o=st.op,c={o,fh:PI,fT:Array(6).fill(PI),fv:PI,fu:1-st.f};
-  if(o){const t=o.t,esce=o.k==='esce',u=esce?t:clamp((t-.46)/.54);if(!esce)c.fv=ease(t/.46)*PI;
-    c.fT=c.fT.map((_,s)=>onda(u,s/5,PI-RES,esce?0:RES,.3,.46));c.fh=c.fT[0]}
+  const o=st.op,c={o,fh:PI,fT:Array(6).fill(PI),fu:1-st.f,sg:st.f>.5?1:-1,strati:1};
+  if(o){c.fT=c.fT.map((_,s)=>onda(o.t,s/5,PI-RES,0,.3,.46));c.fh=c.fT[0];c.stretta=1-.97*smooth((o.t-.66)/.3)}
+  /* misura di cio' che si vede: cambia con dolcezza insieme alle pieghe */
+  else{const cs=Math.cos(RES)*W,e=Math.max(smooth(st.ex[0])*fuori(0),smooth(st.ex[1])*fuori(3));let su=0,giu=0;for(let r=0;r<4;r++)if(r<st.anc)su+=fuori(r);else if(r>st.anc)giu+=fuori(r);
+    c.box=[-2*cs*e,8*cs,(3-st.anc-giu)*H,(4-st.anc+su)*H]}
   return c;
 }
+/* piega morbida: d = distanza dalla linea, z verso chi guarda; la carta s'incurva tra l'angolo alla piega e quello al lembo */
+const G4=[0,0,0,0];
+function gira(d,zr,zs,sg,a0,a1,L,nd,nz,spost){
+  if(a0>=PI&&a1>=PI){G4[0]=-d;P[8]=-zs-spost;G4[1]=zr;G4[2]=-nd;G4[3]=-nz;return}
+  const k=(a1-a0)/L,h=a0+k*d; let o,g;
+  if(Math.abs(k)<1e-5){o=d*Math.cos(a0);g=d*Math.sin(a0)}else{o=(Math.sin(h)-Math.sin(a0))/k;g=(Math.cos(a0)-Math.cos(h))/k}
+  const zv=sg*zr*Math.cos(h)+zs,nv=sg*nz,a=Math.cos(h),b=Math.sin(h);
+  G4[0]=o+zv*b;G4[1]=sg*(-g+zv*a-spost*h/PI);P[8]=0;G4[2]=nd*a+nv*b;G4[3]=sg*(-nd*b+nv*a);
+}
 function fasce(c,i,X,Y){
-  const o=c.o, sotto=o&&o.k==='fascia'&&o.verso>0, sopra=o&&o.k==='fascia'&&o.verso<0;
-  const A=o&&o.k==='esce'?o.r:st.a, B=o&&o.k==='esce'?o.r:st.b; // fasce aperte, senza quella in movimento
-  let h=i,n=0,lato=-1,mobile=false; const chiusa=o&&o.k==='fascia'&&c.fh<=RES;
-  if(o&&o.k==='fascia'){
-    const e=o.e; if((i-e)*o.verso>=0){mobile=true;
-      if(chiusa){h=e;n=Math.abs(i-e);lato=1}
-      else{const fine=o.verso>0?ultimo[o.r]:primo[o.r];if((i-fine)*o.verso>0){h=fine;n=Math.abs(i-fine)}}}
+  const o=c.o;P[6]=1;P[8]=0;
+  if(o){ // una fascia che esce dal libro chiuso, con le altre pagine ancora in pacchetto dietro le sue estremita'
+    let h=i,n=0;if(i<primo[o.r]){h=primo[o.r];n=h-i}else if(i>ultimo[o.r]){h=ultimo[o.r];n=i-h}
+    telaio(h,c);const u=((i-h)%2===0)?W-X:X,odd=Q.r%2,xl=odd?W-u:u,yl=odd?H-Y:Y,k=-n*T*c.stretta+Q.arco*pan[h].arco*Math.sin(PI*xl/W),da=Q.arco*pan[h].arco*Math.cos(PI*xl/W)*PI/W;
+    const z=Q.z+Q.dz*xl+Q.nz*k,sg=((i-h)%2===0)?-1:1;P[6]=1-.45*Q.piega*Math.pow(1-clamp(z/(W*.9)),1.4);
+    P[0]=Q.x+Q.dx*xl+Q.nx*k;P[1]=(3-Q.r)*H+yl;P[2]=z;P[3]=sg*(Q.nx-da*Q.dx);P[4]=0;P[5]=sg*(Q.nz-da*Q.dz);return;
   }
-  if(!mobile){if(i<primo[A]){h=primo[A];n=h-i}else if(i>ultimo[B]){h=ultimo[B];n=i-h}}
-  telaio(h,c);
-  const u=((i-h)%2===0)?W-X:X, odd=Q.r%2, xl=odd?W-u:u, yl=odd?H-Y:Y, k=n*T*lato+Q.arco*pan[h].arco*Math.sin(PI*xl/W);
-  let x=Q.x+Q.dx*xl+Q.nx*k, z=Q.z+Q.dz*xl+Q.nz*k; c.zb=Q.z+Q.dz*xl; let y=(3-Q.r)*H+yl, da=Q.arco*pan[h].arco*Math.cos(PI*xl/W)*PI/W;
-  let nx=Q.nx-da*Q.dx,nz=Q.nz-da*Q.dz,ny=0; P[6]=1-.45*Q.piega*Math.pow(1-clamp(z/(W*.9)),1.4);
-  /* la svolta: le fasce si alzano a tenda attorno alla piega e si ridistendono */
-  if(o&&o.k==='fascia'&&c.fv<PI){
-    const f=c.fv,yh=o.verso>0?(3-o.r+1)*H:(3-o.r)*H, s=o.verso>0?1:-1; /* s: lato del foglio gia' aperto */
-    const ka=Math.cos(f)**2, zb=c.zb; z=z-zb+zb*(mobile?-Math.cos(f)*Math.abs(Math.cos(f)):ka);
-    if(!mobile){const a=su90(f),q=(y-yh)*s; y=yh+s*(Math.cos(a)*q+Math.sin(a)*z); z=-Math.sin(a)*q+Math.cos(a)*z; ny=s*Math.sin(a)*nz; nz=Math.cos(a)*nz}
-    else{const b=PI-f,q=(yh-y)*s, z1=z+T*0; y=yh+s*(-Math.cos(b)*q-Math.sin(b)*z1); let zz=-Math.sin(b)*q+Math.cos(b)*z1; const d=T*(1-f/PI),a=su90(f); y-=s*Math.sin(a)*d; zz-=Math.cos(a)*d; z=zz; ny=-s*Math.sin(b)*nz; nz=Math.cos(b)*nz}
+  telaio(i,c);
+  const r=Q.r,odd=r%2,xl=odd?X:W-X,yl=odd?H-Y:Y,cs=Math.cos(RES)*W,k=colonna(i),sg=c.sg;
+  let x=Q.x+Q.dx*xl,z=Q.z+Q.dz*xl,y=(3-r)*H+yl,nx=Q.nx,ny=0,nz=Q.nz;
+  /* risguardi: si ripiegano dietro la prima pagina, prima l'uno sull'altro */
+  if(k<0){const e=st.ex[r?1:0];
+    for(const[xo,a,s]of k===-2?[[-cs,(e-.38)/.62,1],[0,e/.68,2]]:[[0,e/.68,2]]){const t=clamp(a);if(t===1)continue;
+      gira(xo-x,z,P[8],sg,PI*giuS(t),PI*giuS(t*1.12-.12),cs*2,-nx,nz,s*T);x=xo-G4[0];z=G4[1];nx=-G4[2];nz=G4[3]}}
+  /* fasce: ognuna gira attorno alla sua piega partendo dalla pagina che la unisce alla vicina */
+  const giu=r>st.anc;
+  for(let q=r;q!==st.anc;q+=giu?-1:1){
+    const n=giu?q-1:q,t=st.l[n];if(t===1)continue;
+    let s=0;if(giu)for(let j=q;j<4;j++)s+=STRATI[j];else for(let j=0;j<=q;j++)s+=STRATI[j];
+    if(giu&&n===st.anc)for(let j=0;j<st.anc;j++)s+=STRATI[j]*(1-fuori(j));
+    const w=clamp(x/(8*cs)),d=n===1?w:1-w,B=.34,a=u=>PI*giuS(u*(1+B)-B*d),ye=(3-n)*H,v=giu?-1:1;
+    gira(v*(y-ye),z,P[8],sg,t?a(t):PI,t?a(t-.09*(1-t)):PI,H,v*ny,nz,s*T);y=ye+v*G4[0];z=G4[1];ny=v*G4[2];nz=G4[3];
   }
-  const sg=((i-h)%2===0)?-1:1; // P porta la normale del lato grafica
-  P[0]=x;P[1]=y;P[2]=z;P[3]=sg*nx;P[4]=sg*ny;P[5]=sg*nz;
+  P[0]=x;P[1]=y;P[2]=z;P[3]=-nx;P[4]=-ny;P[5]=-nz;
 }
 /* centra il foglio sul tavolo, lo volta (fl) e lo ruota (psi) */
 const CN=96;
@@ -290,24 +293,24 @@ function voltacarta(c){
   const m=(Math.min(...c.cx)+Math.max(...c.cx))/2,g=Math.min(...c.cz);c.cx=c.cx.map(v=>v-m);c.cz=c.cz.map(v=>v-g);
 }
 function posa(fn,c,i,X,Y){
-  fn(c,i,X,Y); let x=P[0]-c.mx,y=P[1]-c.my,z=P[2],nx=P[3],ny=P[4],nz=P[5];
-  if(c.fu>0){let a=-1,b=0,x0=-x,z0=0; // tutto voltato
-    if(c.fu<1){const g=clamp((x/c.L+.5))*CN,n=Math.min(CN-1,g|0),k=g-n,h=lerp(c.th[n],c.th[n+1],k);a=Math.cos(h);b=Math.sin(h);x0=lerp(c.cx[n],c.cx[n+1],k);z0=lerp(c.cz[n],c.cz[n+1],k)}
+  fn(c,i,X,Y); let x=P[0]-c.mx,y=P[1]-c.my,z=P[2]+P[8],nx=P[3],ny=P[4],nz=P[5];
+  if(c.fu>0){let a=-1,b=0,x0=-x,z0=0;if(c.fu===1)z-=2*P[8]; // tutto voltato
+    if(c.fu<1){const g=clamp((x/c.L+.5))*CN,n=Math.min(CN-1,g|0),k=g-n,h=lerp(c.th[n],c.th[n+1],k);a=Math.cos(h);b=Math.sin(h);z+=P[8]*(a-1);x0=lerp(c.cx[n],c.cx[n+1],k);z0=lerp(c.cz[n],c.cz[n+1],k)}
     x=x0+z*b;z=z0+z*a;const m=nx;nx=m*a+nz*b;nz=-m*b+nz*a}
   if(c.ps){const a=Math.cos(c.ps),b=Math.sin(c.ps),q=x;x=q*a-y*b;y=q*b+y*a;const m=nx;nx=m*a-ny*b;ny=m*b+ny*a}
   P[0]=x+W/2;P[1]=y+H/2;P[2]=z+c.dz;P[3]=nx;P[4]=ny;P[5]=nz;
 }
 function preparaPosa(fn,c){
-  let ax=1e9,bx=-1e9,ay=1e9,by=-1e9,m=1e9; c.mx=c.my=c.dz=0;c.ps=smooth(st.psi)*PI;
+  let ax=1e9,bx=-1e9,ay=1e9,by=-1e9,m=1e9,t=1e9; c.mx=c.my=c.dz=0;c.ps=smooth(st.psi)*PI;
   for(let i=0;i<N;i++)for(const X of[0,W])for(const Y of[0,H]){fn(c,i,X,Y);ax=Math.min(ax,P[0]);bx=Math.max(bx,P[0]);ay=Math.min(ay,P[1]);by=Math.max(by,P[1])}
-  c.mx=(ax+bx)/2;c.my=(ay+by)/2;c.L=bx-ax;if(c.fu>0&&c.fu<1)voltacarta(c);
-  for(let i=0;i<N;i++)for(const X of[0,W])for(const Y of[0,H]){posa(fn,c,i,X,Y);m=Math.min(m,P[2])}
-  c.dz=T/2-m;return c;
+  if(c.box)[ax,bx,ay,by]=c.box;c.mx=(ax+bx)/2;c.my=(ay+by)/2;c.L=bx-ax;if(c.fu>0&&c.fu<1)voltacarta(c);
+  for(let i=0;i<N;i++)for(const X of[0,W])for(const Y of[0,H]){posa(fn,c,i,X,Y);if(!c.box||riga(i)===st.anc)m=Math.min(m,P[2]);t=Math.min(t,P[2])}
+  c.dz=T/2-m;c.suolo=c.box?Math.min(0,t+c.dz-T/2):0;return c;
 }
 const inMappa=()=>st.eng>0;
 function aggiorna(){
   const mp=inMappa(), f0=st.eng===1?mappa:fasce, c=mp?preparaPosa(f0,st.eng===1?preparaMappa():preparaFasce()):preparaLibro(), fn=mp?(c,i,X,Y)=>posa(f0,c,i,X,Y):libro, n=V*V, h0=T*.46;
-  ultimoC=mp?{c,f:f0}:null;
+  ultimoC=mp?{c,f:f0}:null; const suolo=mp&&c.suolo||0;pav.position.y=suolo;
   let ax=1e9,bx=-1e9,ay=1e9,by=-1e9,bz=0;
   for(let i=0;i<N;i++){const{pos,nor,col,g}=pan[i];
     for(let b=0;b<V;b++)for(let a=0;a<V;a++){
@@ -320,9 +323,9 @@ function aggiorna(){
     }
     g.attributes.position.needsUpdate=g.attributes.normal.needsUpdate=g.attributes.color.needsUpdate=true; g.boundingSphere=null;
   }
-  const mx=(ax+bx)/2,my=(ay+by)/2,r=Math.hypot(bx-ax,by-ay)/2+bz*1.1+2,alto=smooth((bz-1.5)/26);
+  const mx=(ax+bx)/2,my=(ay+by)/2,r=Math.hypot(bx-ax,by-ay)/2+(bz-suolo)*1.1+2,alto=smooth((bz-suolo-1.5)/26);
   pavMat.opacity=ombraBase*(1-.62*alto);
-  for(const l of luci){const sc=l.shadow.camera;l.target.position.set(mx,0,-my);l.position.set(mx+r*l.userData.a,r*1.7,-my+r*l.userData.b);
+  for(const l of luci){const sc=l.shadow.camera;l.target.position.set(mx,suolo,-my);l.position.set(mx+r*l.userData.a,suolo+r*1.7,-my+r*l.userData.b);
     sc.left=sc.bottom=-r;sc.right=sc.top=r;sc.near=.1;sc.far=r*4;sc.updateProjectionMatrix();
     l.shadow.radius=clamp(150/r,1.6,7)*(1+1.6*alto);l.shadow.bias=-.0004;l.shadow.normalBias=.014*r/20}
   R.shadowMap.needsUpdate=true; ampio=Math.max(bx-ax,by-ay);
@@ -368,7 +371,9 @@ function quadro(){ // inquadratura di partenza per ogni stato
   /* l'inquadratura cresce insieme al foglio */
   const apertura=()=>{const a=smooth(clamp(st.p*1.15)),b=smooth(st.q);w=lerp(2.2*W,10*W,a);h=lerp(1.5*H,4*H,b);p=lerp(1.02,1.32,a);if(stretto()){ya=PI/2*a;const s=Math.sin(ya),k=Math.cos(ya);[w,h]=[w*k+h*s,w*s+h*k]}};
   if(st.modo==='mappa'){ if(!modoPronto()){w=W*2;h=H*1.4;p=.8}
-    else{const nr=st.tb-st.ta+1,mv=st.op?1:0;w=(st.ta===0||st.tb===3?10:8)*W;if(mv)w=12*W;h=Math.min(4,nr+mv*.8)*H;p=mv?1.0:1.32;if(st.eng===1)apertura();else if(stretto()){ya=PI/2;[w,h]=[h,w]}}}
+    else{const nr=st.tb-st.ta+1,es=st.op&&st.op.k==='esce'?Math.sin(PI*st.op.t):0;w=lerp((st.ta===0||st.tb===3?10:8)*W,11*W,es);h=Math.min(4,nr+.8*es)*H;
+      if(st.eng===2&&!st.op&&(st.a<st.ta||st.b>st.tb||st.a>st.ta||st.b<st.tb)){w=10*W;h=(Math.max(st.b,st.tb)-Math.min(st.a,st.ta)+1)*H} // si avvicina solo a pieghe finite
+      p=lerp(1.32,1.02,es);if(st.eng===1)apertura();else if(stretto()){ya=PI/2;[w,h]=[h,w]}}}
   else{const F=fogli[st.par],n=st.pos; if(st.eng===1)apertura();else if(inMappa()){w=10*W;h=4*H;p=1.1}
     else if(n>0&&n<F.length){const a=asseDi(st.par,n);w=2*W;if(a==='L')x=0;if(a==='R')x=W;if(a==='B'){w=W;h=2*H;y=0}if(a==='T'){w=W;h=2*H;y=H}p=1.08}
     else if(n===F.length){x=st.par?1.5*W:-W/2;p=.92}
@@ -402,13 +407,13 @@ function vai(dt){
     if(st.eng===0){
       if(!modoPronto()){chiudi(dt*D);m=true}
       else{m=true;if(tutte){st.eng=1;st.q=st.p=st.f=st.psi=0}
-        else{const r=clamp(st.fuoco,st.ta,st.tb);st.eng=2;st.a=st.b=r;st.f=1;st.psi=r%2;st.op={k:'esce',r,t:0,meta:1}}}
+        else{const r=clamp(st.fuoco,st.ta,st.tb);st.eng=2;st.a=st.b=st.anc=r;st.l=[0,0,0];st.ex=[+(r===0),+(r===3)];st.f=1;st.psi=r%2;st.op={k:'esce',r,t:0}}}
     }else if(st.eng===1){
-      verso('q',1,2);if(st.q>.68)verso('p',1,3.4);const ok=st.q===1&&st.p===1;if(tutte){if(st.p>.9)verso('f',st.faccia,2.3);if(ok&&(st.f===0||st.f===1))verso('psi',giro_(),1.6)}else if(ok&&(st.f===0||st.f===1)){st.eng=2;st.a=0;st.b=3;st.op=null;m=true}else if(ok)verso('f',st.f>.5?1:0,2.3)
+      verso('q',1,2);if(st.q>.68)verso('p',1,3.4);const ok=st.q===1&&st.p===1;if(tutte){if(st.p>.9)verso('f',st.faccia,2.3);if(ok&&(st.f===0||st.f===1))verso('psi',giro_(),1.6)}else if(ok&&(st.f===0||st.f===1)){st.eng=2;st.a=0;st.b=3;st.op=null;st.l=[1,1,1];st.ex=[1,1];st.anc=clamp(st.fuoco,st.ta,st.tb);m=true}else if(ok)verso('f',st.f>.5?1:0,2.3)
     }else m=muovi(dt*D,verso,st.ta,st.tb,false)||m;
   }else if(st.eng===2){m=true;
-    if(st.a===0&&st.b===3&&!st.op){if(!verso('psi',0,1.2)){st.eng=1;st.q=st.p=1}}
-    else{const r=clamp(st.fuoco,st.a,st.b);if(!muovi(dt*D,verso,r,r,true)){st.eng=0;st.op=null;st.f=st.psi=0}}
+    if(!st.op&&st.l.every(t=>t===1)&&st.ex.every(t=>t===1)){if(!verso('psi',0,1.2)){st.eng=1;st.q=st.p=1}}
+    else{const r=clamp(st.fuoco,st.a,st.b);if(!muovi(dt*D,verso,r,r,true)&&st.op===null){st.eng=0;st.op=null;st.f=st.psi=0}}
   }else if(st.eng===1){m=true;if(!verso('psi',0,1.3)){verso('f',0,1.9);if(st.f<.14)verso('p',0,2.8);if(st.p<.2)verso('q',0,1.7);if(!st.f&&!st.p&&!st.q)st.eng=0}}
   else{
     const par=st.modo==='testo'?0:1, asse=asseDi(par,st.pos);
@@ -436,20 +441,28 @@ function vai(dt){
   return m;
 }
 const giro_=()=>((st.faccia===1&&!(st.ta===0&&st.tb===3)?st.fuoco%2:0)+st.gir)%2;
-/* porta le fasce aperte da st.a..st.b a ta..tb, un gesto alla volta */
+/* porta le fasce aperte a ta..tb. Ogni piega ha il suo tempo: si sovrappongono, ma le esterne si chiudono prima e si aprono dopo.
+   rientra: la fascia rimasta torna nel libro */
 function muovi(dt,verso,ta,tb,rientra){
   const o=st.op;
-  if(o){const dur=o.k==='esce'?2.6:3.6;
-    if(o.k==='esce'){const meta=rientra||(st.a<ta||st.b>tb)&&false?0:1;o.t=meta?Math.min(1,o.t+dt/dur):Math.max(0,o.t-dt/dur);if(o.t===1&&meta)st.op=null;else if(o.t===0&&!meta)return false;return true}
-    o.t=o.meta?Math.min(1,o.t+dt/dur):Math.max(0,o.t-dt/dur);
-    if(o.t===1&&o.meta){if(o.verso>0)st.b=o.r;else st.a=o.r;st.op=null}else if(o.t===0&&!o.meta)st.op=null;return true}
-  const apri=(r,v)=>({k:'fascia',r,verso:v,e:v>0?primo[r]:ultimo[r],vicina:r-v,ce:(v>0?r:r+1)===2?0:7,t:0,meta:1});
-  const chiudi=(r,v)=>{const q=apri(r,v);q.t=1;q.meta=0;if(v>0)st.b=r-1;else st.a=r+1;return q};
-  if(st.a<st.b&&st.b>tb){st.op=chiudi(st.b,1);return true}
-  if(st.a<st.b&&st.a<ta){st.op=chiudi(st.a,-1);return true}
-  if(st.a>ta){st.op=apri(st.a-1,-1);return true}
-  if(st.b<tb){st.op=apri(st.b+1,1);return true}
-  if(rientra){if(verso('f',1,2.1)||verso('psi',st.a%2,1.2))return true;st.op={k:'esce',r:st.a,t:1,meta:0};return true}
+  if(o){o.t=clamp(o.t+(rientra?-dt:dt)/3);if(o.t===1){st.op=null;return true}if(o.t===0){st.op=null;return false}return true}
+  const A=st.anc,lontana=A<ta?ta:A>tb?tb:A,x=Math.min(A,ta),y=Math.max(A,tb),l0=st.l.slice(),e0=st.ex.slice();let m=false;
+  /* se la fascia ferma non serve piu', prima si apre la strada verso quella nuova */
+  const meta=n=>+(lontana!==A?n>=Math.min(A,lontana)&&n<Math.max(A,lontana)||n>=ta&&n<tb:n>=ta&&n<tb);
+  const va=(v,o,d)=>v<o?Math.min(o,v+dt/d):Math.max(o,v-dt/d);
+  const vista=r=>r>=Math.min(ta,lontana!==A?A:ta)&&r<=Math.max(tb,lontana!==A?A:tb);
+  for(let n=0;n<3;n++){const g=meta(n);if(l0[n]===g)continue;m=true;
+    const est=n<A?n-1:n+1,int_=n<A?n+1:n-1,haE=est>=0&&est<3,haI=n<A?int_<A:int_>=A; let via=true;
+    if(l0[n]===(g?0:1)){ // non ancora partita
+      if(g)via=!haI||l0[int_]>.5;
+      else{if(haE&&meta(est)===0&&l0[est]>.5)via=false;if(n===0&&A>0&&e0[0]>.45)via=false;if(n===2&&A<3&&e0[1]>.45)via=false}}
+    if(via)st.l[n]=va(l0[n],g,1.9)}
+  for(const[k,r,n]of[[0,0,0],[1,3,2]]){const g=+vista(r);if(e0[k]===g)continue;m=true;
+    if(g&&A!==r&&l0[n]<.6)continue;st.ex[k]=va(e0[k],g,1.25)}
+  if(!m&&lontana!==A){st.anc=lontana;m=true}
+  let a=st.anc,b=st.anc;while(a>0&&st.l[a-1]>.5)a--;while(b<3&&st.l[b]>.5)b++;st.a=a;st.b=b;
+  if(m)return true;
+  if(rientra){if(verso('f',1,2.1)||verso('psi',st.anc%2,1.4))return true;st.op={k:'esce',r:st.anc,t:1};return true}
   return verso('f',st.faccia,2.3)||verso('psi',giro_(),1.6);
 }
 function chiudi(dt){const fermo=st.t.every(t=>t===0||t===1);if(fermo)st.rig.fill(true);for(let j=0;j<st.t.length;j++)st.t[j]=Math.max(0,st.t[j]-dt/.95)}
@@ -461,7 +474,7 @@ function scritta(){
   if(st.modo==='mappa'){const a=st.ta,b=st.tb;return a===0&&b===3?'Foglio intero':(a===b?'Fascia '+(a+1):`Fasce ${a+1}–${b+1}`)+`, ${stretto()?'':'pagine '}${2+a*8}–${9+b*8}`}
   if(!p)return'Copertina'; if(p===F)return'Quarta di copertina';
   if(st.modo==='testo'){const h=2*p-2;return h===0?'Introduzione':h===34?'Colophon':`Pagine ${h}–${h+1}`}
-  return`Percorso, ${p} di 17`;
+  return`Dispersione, ${p} di 17`;
 }
 function ui(){const p0=st.pos;$('tutela').hidden=!(st.modo==='testo'?st.pos>0&&st.pos<19:st.modo==='mappa'&&st.faccia===1);
   document.body.classList.toggle('spiega',st.modo==='mappa');
@@ -497,7 +510,6 @@ $('ruota').onclick=()=>{st.gir=1-st.gir;panx=-panx;pany=-pany;cambia()};
 $('perc').onclick=()=>{perc.on=!perc.on;if(perc.on){perc.av=0;perc.corre=1;st.faccia=1;st.gir=0}cambia()};
 $('gira').onclick=()=>{st.faccia=1-st.faccia;panx=-panx;cambia()};
 const zooma=k=>{comando=1.2;if(zoom*k<1.1)centra();else zoom=clamp(zoom*k,1,14);dis=true};
-$('piu').onclick=()=>zooma(1.45);$('meno').onclick=()=>zooma(1/1.45);
 /* sfondo scuro: la scena e' trasparente, cambia solo l'ombra a terra */
 function notte(o){document.documentElement.classList.toggle('scuro',o);$('notte').setAttribute('aria-pressed',o);pavMat.color.setHex(o?0x000000:0x1c2430);ombraBase=o?.6:.34;sporco=true;dis=true}
 $('notte').onclick=()=>{const o=!document.documentElement.classList.contains('scuro');notte(o);try{localStorage.setItem('sfondo',o?'scuro':'chiaro')}catch(e){}};
@@ -528,7 +540,7 @@ function voce(i,n,lato,id,k){const b=document.createElement('button');b.innerHTM
     accendi(id)};
   $('indice').append(b)}
 const tit=t=>{const h=document.createElement('h2');h.textContent=t;$('indice').append(h)};
-tit('Testi');nomi.forEach(([i,n],k)=>voce(i,n,0,(k+1)*7,k));if(nomiG.length){tit('Percorso');nomiG.forEach(([i,n],k)=>voce(i,n,1,(k+40)*4,k))}
+tit('Labirinto');nomi.forEach(([i,n],k)=>voce(i,n,0,(k+1)*7,k));if(nomiG.length){tit('Dispersione');nomiG.forEach(([i,n],k)=>voce(i,n,1,(k+40)*4,k))}
 $('apri').onclick=()=>menu($('indice').hidden);
 
 /* ---------- puntatore ---------- */
