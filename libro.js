@@ -115,7 +115,7 @@ function giraPerc(dt){ // true se c'e' qualcosa da ridisegnare
 const fogli=[[[0]],[[0,1]]];
 for(let i=1;i<35;i+=2)fogli[0].push([i,i+1]); fogli[0].push([35]);
 for(let i=2;i<36;i+=2)fogli[1].push([i,i+1]);
-const st={modo:'testo',pos:0,mpos:{testo:0,grafica:0},faccia:0, par:0,asse:'L',t:Array(19).fill(0),q:0,p:0,f:0,psi:0,eng:0,a:0,b:0,op:null,ta:0,tb:3,fuoco:0,gir:0,l:[1,1,1],ex:[1,1],anc:0,v:[],nb:0,chiude:false,rig:Array(19).fill(false)};
+const st={modo:'testo',pos:0,mpos:{testo:0,grafica:0},faccia:0, par:0,asse:'L',t:Array(19).fill(0),q:0,p:0,f:0,psi:0,eng:0,a:0,b:0,op:null,ta:0,tb:3,fuoco:0,gir:0,l:[1,1,1],anc:0,v:[],nb:0,chiude:false,rig:Array(19).fill(false)};
 let presa=null,sporco=true,vel=1,velM=1,anima=false,comando=0; const vc={x:0,y:0,z:0,d:0,yaw:0,pit:0};
 const asseDi=(par,pos)=>{if(!par)return'L';const h=2*pos-1;return h===9||h===25?'B':h===17?'T':'R'};
 const quanti=()=>fogli[st.par].length;
@@ -237,52 +237,69 @@ function telaio(i,c){
   const cs=Math.cos(RES),sn=Math.sin(RES),pari=((k%2)+2)%2===0;
   Q.x=k*W*cs;Q.z=pari?W*sn:0;Q.dx=cs;Q.dz=pari?-sn:sn;Q.nx=-Q.dz;Q.nz=cs;
 }
-/* Le fasce chiuse restano intere e si ripiegano dietro quella che si guarda, come una cartina.
-   st.l = quanto e' aperta ogni piega tra due fasce, st.ex = i due risguardi, st.anc = la fascia che sta ferma. */
-const giuS=t=>1-smooth(clamp(t)), STRATI=[3,1,1,3];
+/* Una fascia si chiude in un gesto solo: gira sotto la vicina e intanto si raccoglie a fisarmonica verso la pagina che le unisce.
+   st.l = quanto e' aperta ogni piega tra due fasce, st.anc = la fascia che sta ferma. */
 const fuori=r=>{let v=1;for(let k=Math.min(r,st.anc);k<Math.max(r,st.anc);k++)v*=smooth(st.l[k]);return v};
+const RC=Math.cos(RES)*W, quotaB=m=>((m%2)+2)%2===0?W*Math.sin(RES):0; // quota della carta al bordo tra due pagine
+/* fisarmonica della fascia legata alla piega n: per ogni pagina, da dove parte e dove arriva (s dalla pagina di raccordo in fuori, v verso chi guarda) */
+function fisarmonica(n,t,sg){
+  const ce=n===1?0:7,u=clamp((t-.06)/.94),F=[0,1,2,3,4].map(p=>onda(u,(4-p)/4,PI-RES,0,.32,.44)),a0=F[4],G=[];let s=0,v=0;
+  for(let d=0;d<10;d++){
+    const m0=ce?8-d:d,m1=ce?7-d:d+1,A=[d*RC,sg*quotaB(m0)],b=Math.atan2(sg*(quotaB(m1)-quotaB(m0)),RC);
+    if(!d){G.push([A[0],A[1],1,0,A[0],A[1],0]);s=RC;v=sg*quotaB(m1);continue}
+    const f=F[(d-1)>>1],su=d%2===1,k=smooth((f-PI/2)/(PI/2-RES)),be=lerp(su?PI-f:f>=PI/2?f-PI:-f,b,k*k*k);
+    if(a0<=PI/2){const o=su?0:W,e=PI-a0;G.push([A[0],A[1],Math.cos(be-b),Math.sin(be-b),RC+o*Math.cos(e)+Math.sin(a0)*d*T,sg*quotaB(ce?7:1)+o*Math.sin(e)+Math.cos(a0)*d*T,ombraP(a0)]);continue}
+    s+=T*spess(f);G.push([A[0],A[1],Math.cos(be-b),Math.sin(be-b),s,v,ombraP(f)]);s+=W*Math.cos(be);v+=W*Math.sin(be);
+  }
+  return G;
+}
 function preparaFasce(){
-  const o=st.op,c={o,fh:PI,fT:Array(6).fill(PI),fu:1-st.f,sg:st.f>.5?1:-1,strati:1};
-  if(o){c.fT=c.fT.map((_,s)=>onda(o.t,s/5,PI-RES,0,.3,.46));c.fh=c.fT[0];c.stretta=1-.97*smooth((o.t-.66)/.3)}
+  const o=st.op,c={o,fh:PI,fT:Array(6).fill(PI),fu:1-st.f,sg:st.f>.5?1:-1};
+  if(o){c.fT=c.fT.map((_,s)=>onda(o.t,s/5,PI-RES,0,.3,.46));c.fh=c.fT[0]}
   /* misura di cio' che si vede: cambia con dolcezza insieme alle pieghe */
-  else{const cs=Math.cos(RES)*W,e=Math.max(smooth(st.ex[0])*fuori(0),smooth(st.ex[1])*fuori(3));let su=0,giu=0;for(let r=0;r<4;r++)if(r<st.anc)su+=fuori(r);else if(r>st.anc)giu+=fuori(r);
-    c.box=[-2*cs*e,8*cs,(3-st.anc-giu)*H,(4-st.anc+su)*H]}
+  else{const e=Math.max(fuori(0),fuori(3));let su=0,giu=0;for(let r=0;r<4;r++)if(r<st.anc)su+=fuori(r);else if(r>st.anc)giu+=fuori(r);
+    c.box=[-2*RC*e,8*RC,(3-st.anc-giu)*H,(4-st.anc+su)*H];
+    c.fis=st.l.map((t,n)=>t>0&&t<1?fisarmonica(n,t,c.sg):null)}
   return c;
 }
 /* piega morbida: d = distanza dalla linea, z verso chi guarda; la carta s'incurva tra l'angolo alla piega e quello al lembo */
 const G4=[0,0,0,0];
 function gira(d,zr,zs,sg,a0,a1,L,nd,nz,spost){
-  if(a0>=PI&&a1>=PI){G4[0]=-d;P[8]=-zs-spost;G4[1]=zr;G4[2]=-nd;G4[3]=-nz;return}
+  if(a0>=PI&&a1>=PI){G4[0]=-d;P[8]=-zs-spost;G4[1]=-zr;G4[2]=-nd;G4[3]=-nz;return}
   const k=(a1-a0)/L,h=a0+k*d; let o,g;
   if(Math.abs(k)<1e-5){o=d*Math.cos(a0);g=d*Math.sin(a0)}else{o=(Math.sin(h)-Math.sin(a0))/k;g=(Math.cos(a0)-Math.cos(h))/k}
-  const zv=sg*zr*Math.cos(h)+zs,nv=sg*nz,a=Math.cos(h),b=Math.sin(h);
+  const zv=sg*zr+zs,nv=sg*nz,a=Math.cos(h),b=Math.sin(h);
   G4[0]=o+zv*b;G4[1]=sg*(-g+zv*a-spost*h/PI);P[8]=0;G4[2]=nd*a+nv*b;G4[3]=sg*(-nd*b+nv*a);
 }
 function fasce(c,i,X,Y){
-  const o=c.o;P[6]=1;P[8]=0;
-  if(o){ // una fascia che esce dal libro chiuso, con le altre pagine ancora in pacchetto dietro le sue estremita'
-    let h=i,n=0;if(i<primo[o.r]){h=primo[o.r];n=h-i}else if(i>ultimo[o.r]){h=ultimo[o.r];n=i-h}
-    telaio(h,c);const u=((i-h)%2===0)?W-X:X,odd=Q.r%2,xl=odd?W-u:u,yl=odd?H-Y:Y,k=-n*T*c.stretta+Q.arco*pan[h].arco*Math.sin(PI*xl/W),da=Q.arco*pan[h].arco*Math.cos(PI*xl/W)*PI/W;
-    const z=Q.z+Q.dz*xl+Q.nz*k,sg=((i-h)%2===0)?-1:1;P[6]=1-.45*Q.piega*Math.pow(1-clamp(z/(W*.9)),1.4);
-    P[0]=Q.x+Q.dx*xl+Q.nx*k;P[1]=(3-Q.r)*H+yl;P[2]=z;P[3]=sg*(Q.nx-da*Q.dx);P[4]=0;P[5]=sg*(Q.nz-da*Q.dz);return;
+  const o=c.o,sg=c.sg,rr=riga(i);P[6]=1;P[8]=0;
+  /* q = l'ultima fascia che si vede o si muove andando verso la pagina; cio' che sta oltre e' un pacchetto dietro la sua estremita' */
+  let e=o?o.r:st.anc;if(!o){while(e<rr&&st.l[e]>0)e++;while(e>rr&&st.l[e-1]>0)e--}
+  const h=i<primo[e]?primo[e]:i>ultimo[e]?ultimo[e]:i,n=Math.abs(i-h);
+  telaio(h,c);
+  const pari=n%2===0,odd=e%2,u=pari?W-X:X,xl=odd?W-u:u,yl=odd?H-Y:Y,ar=Q.arco*pan[h].arco,k=(o?-n*T:0)+ar*Math.sin(PI*xl/W),da=ar*Math.cos(PI*xl/W)*PI/W,ve=pari?-1:1;
+  let x=Q.x+Q.dx*xl+Q.nx*k,y=(3-e)*H+yl,z=Q.z+Q.dz*xl+Q.nz*k,nx=ve*(Q.nx-da*Q.dx),ny=0,nz=ve*(Q.nz-da*Q.dz);
+  if(o)P[6]=1-.45*Q.piega*Math.pow(1-clamp(z/(W*.9)),1.4);
+  else{
+    P[8]=-n*T;let xm=x;
+    for(let r=e;r!==st.anc;){
+      const giu=r>st.anc,l=giu?r-1:r,t=st.l[l],ce=l===1?0:7;if(r!==e)xm=x; // il pacchetto gira insieme alla pagina che lo porta
+      if(t<1){
+        /* a fisarmonica: chi e' appeso all'ultima pagina la segue */
+        const d=r===e?Math.abs(colonna(h)-ce):7,g=c.fis[l][d],v=ce?-1:1;
+        if(d){const s=(ce?8*RC-x:x)-g[0],w=sg*z+P[8]-g[1],a=v*nx,b=sg*nz;P[8]=0;P[6]*=1-.3*g[6]*(d%2?s/W:1-s/W)*.6;
+          const S=g[4]+s*g[2]-w*g[3],w2=g[5]+s*g[3]+w*g[2];x=ce?8*RC-S:S;z=sg*w2;nx=v*(a*g[2]-b*g[3]);nz=sg*(a*g[3]+b*g[2])}
+        /* e intanto gira sotto, prima dal lato della pagina di raccordo */
+        const m=clamp(xm/(8*RC)),B=.2,D=l===1?m:1-m,uu=clamp(t/.86),a=q=>PI*(1-smooth(clamp(q*(1+B)-B*D))),ye=(3-l)*H,w=giu?-1:1;
+        gira(w*(y-ye),z,P[8],sg,a(uu),a(uu-.07*(1-uu)*Math.min(1,uu*6)),H,w*ny,nz,T+(sg<0?W*Math.sin(RES)*2.4:0));y=ye+w*G4[0];z=G4[1];ny=w*G4[2];nz=G4[3];
+      }
+      /* negli ultimi istanti il pacchetto si adagia, parallelo, dietro la pagina di raccordo */
+      if(t<.12){const nn=Math.abs(i-(giu?ultimo[r-1]:primo[r+1])),B=smooth(1-t/.12),m=x/RC,k=Math.floor(m),cu=Q.arco*pan[giu?ultimo[r-1]:primo[r+1]].arco*Math.sin(PI*clamp(m-k));
+        z=sg*lerp(sg*z+P[8],-nn*T+sg*(lerp(quotaB(k),quotaB(k+1),m-k)+cu),B);P[8]=0}
+      r+=giu?-1:1;
+    }
   }
-  telaio(i,c);
-  const r=Q.r,odd=r%2,xl=odd?X:W-X,yl=odd?H-Y:Y,cs=Math.cos(RES)*W,k=colonna(i),sg=c.sg;
-  let x=Q.x+Q.dx*xl,z=Q.z+Q.dz*xl,y=(3-r)*H+yl,nx=Q.nx,ny=0,nz=Q.nz;
-  /* risguardi: si ripiegano dietro la prima pagina, prima l'uno sull'altro */
-  if(k<0){const e=st.ex[r?1:0];
-    for(const[xo,a,s]of k===-2?[[-cs,(e-.38)/.62,1],[0,e/.68,2]]:[[0,e/.68,2]]){const t=clamp(a);if(t===1)continue;
-      gira(xo-x,z,P[8],sg,PI*giuS(t),PI*giuS(t*1.12-.12),cs*2,-nx,nz,s*T);x=xo-G4[0];z=G4[1];nx=-G4[2];nz=G4[3]}}
-  /* fasce: ognuna gira attorno alla sua piega partendo dalla pagina che la unisce alla vicina */
-  const giu=r>st.anc;
-  for(let q=r;q!==st.anc;q+=giu?-1:1){
-    const n=giu?q-1:q,t=st.l[n];if(t===1)continue;
-    let s=0;if(giu)for(let j=q;j<4;j++)s+=STRATI[j];else for(let j=0;j<=q;j++)s+=STRATI[j];
-    if(giu&&n===st.anc)for(let j=0;j<st.anc;j++)s+=STRATI[j]*(1-fuori(j));
-    const w=clamp(x/(8*cs)),d=n===1?w:1-w,B=.34,a=u=>PI*giuS(u*(1+B)-B*d),ye=(3-n)*H,v=giu?-1:1;
-    gira(v*(y-ye),z,P[8],sg,t?a(t):PI,t?a(t-.09*(1-t)):PI,H,v*ny,nz,s*T);y=ye+v*G4[0];z=G4[1];ny=v*G4[2];nz=G4[3];
-  }
-  P[0]=x;P[1]=y;P[2]=z;P[3]=-nx;P[4]=-ny;P[5]=-nz;
+  P[0]=x;P[1]=y;P[2]=z;P[3]=nx;P[4]=ny;P[5]=nz;
 }
 /* centra il foglio sul tavolo, lo volta (fl) e lo ruota (psi) */
 const CN=96;
@@ -308,6 +325,22 @@ function preparaPosa(fn,c){
   c.dz=T/2-m;c.suolo=c.box?Math.min(0,t+c.dz-T/2):0;return c;
 }
 const inMappa=()=>st.eng>0;
+/* ogni pagina e' unita alla successiva: di lato, o sopra e sotto alle tre svolte. I due bordi si incontrano a meta' strada e la carta li segue dolcemente */
+const molla=passo.map(t=>Math.pow(1-t,4));
+function cuci(){
+  const M=V*V,D=[0,0,0];
+  for(let i=0;i<N-1;i++){
+    const sv=i===9||i===17||i===25,y0=i===17?G:0,A=pan[i].pos,B=pan[i+1].pos;
+    for(let e=0;e<V;e++){
+      const a=(sv?y0*V+e:e*V)*3,b=(sv?y0*V+G-e:e*V+G)*3;let q=0;
+      for(let k=0;k<3;k++){D[k]=(B[b+k]+B[b+k+M*3]-A[a+k]-A[a+k+M*3])/4;q+=D[k]*D[k]}
+      if(q<1e-7||q>4)continue;
+      for(let t=0;t<V;t++){const f=molla[t];if(f<.002)break;
+        const p=(sv?(y0?G-t:t)*V+e:e*V+t)*3,r=(sv?(y0?G-t:t)*V+G-e:e*V+G-t)*3;
+        for(let k=0;k<3;k++){const d=D[k]*f;A[p+k]+=d;A[p+k+M*3]+=d;B[r+k]-=d;B[r+k+M*3]-=d}}
+    }
+  }
+}
 function aggiorna(){
   const mp=inMappa(), f0=st.eng===1?mappa:fasce, c=mp?preparaPosa(f0,st.eng===1?preparaMappa():preparaFasce()):preparaLibro(), fn=mp?(c,i,X,Y)=>posa(f0,c,i,X,Y):libro, n=V*V, h0=T*.46;
   ultimoC=mp?{c,f:f0}:null; const suolo=mp&&c.suolo||0;pav.position.y=suolo;
@@ -321,8 +354,9 @@ function aggiorna(){
       col[k]=col[k+1]=col[k+2]=col[k2]=col[k2+1]=col[k2+2]=o;
       if(x<ax)ax=x;if(x>bx)bx=x;if(y<ay)ay=y;if(y>by)by=y;if(z>bz)bz=z;
     }
-    g.attributes.position.needsUpdate=g.attributes.normal.needsUpdate=g.attributes.color.needsUpdate=true; g.boundingSphere=null;
+    if(!mp)g.attributes.position.needsUpdate=g.attributes.normal.needsUpdate=g.attributes.color.needsUpdate=true; g.boundingSphere=null;
   }
+  if(mp){cuci();for(const p of pan)p.g.attributes.position.needsUpdate=p.g.attributes.normal.needsUpdate=p.g.attributes.color.needsUpdate=true}
   const mx=(ax+bx)/2,my=(ay+by)/2,r=Math.hypot(bx-ax,by-ay)/2+(bz-suolo)*1.1+2,alto=smooth((bz-suolo-1.5)/26);
   pavMat.opacity=ombraBase*(1-.62*alto);
   for(const l of luci){const sc=l.shadow.camera;l.target.position.set(mx,suolo,-my);l.position.set(mx+r*l.userData.a,suolo+r*1.7,-my+r*l.userData.b);
@@ -407,14 +441,14 @@ function vai(dt){
     if(st.eng===0){
       if(!modoPronto()){chiudi(dt*D);m=true}
       else{m=true;if(tutte){st.eng=1;st.q=st.p=st.f=st.psi=0}
-        else{const r=clamp(st.fuoco,st.ta,st.tb);st.eng=2;st.a=st.b=st.anc=r;st.l=[0,0,0];st.ex=[+(r===0),+(r===3)];st.f=1;st.psi=r%2;st.op={k:'esce',r,t:0}}}
+        else{const r=clamp(st.fuoco,st.ta,st.tb);st.eng=2;st.a=st.b=st.anc=r;st.l=[0,0,0];st.f=1;st.psi=r%2;st.op={k:'esce',r,t:0}}}
     }else if(st.eng===1){
-      verso('q',1,2);if(st.q>.68)verso('p',1,3.4);const ok=st.q===1&&st.p===1;if(tutte){if(st.p>.9)verso('f',st.faccia,2.3);if(ok&&(st.f===0||st.f===1))verso('psi',giro_(),1.6)}else if(ok&&(st.f===0||st.f===1)){st.eng=2;st.a=0;st.b=3;st.op=null;st.l=[1,1,1];st.ex=[1,1];st.anc=clamp(st.fuoco,st.ta,st.tb);m=true}else if(ok)verso('f',st.f>.5?1:0,2.3)
+      verso('q',1,2);if(st.q>.975)verso('p',1,3.4);const ok=st.q===1&&st.p===1;if(tutte){if(st.p>.9)verso('f',st.faccia,2.3);if(ok&&(st.f===0||st.f===1))verso('psi',giro_(),1.6)}else if(ok&&(st.f===0||st.f===1)){st.eng=2;st.a=0;st.b=3;st.op=null;st.l=[1,1,1];st.anc=clamp(st.fuoco,st.ta,st.tb);m=true}else if(ok)verso('f',st.f>.5?1:0,2.3)
     }else m=muovi(dt*D,verso,st.ta,st.tb,false)||m;
   }else if(st.eng===2){m=true;
-    if(!st.op&&st.l.every(t=>t===1)&&st.ex.every(t=>t===1)){if(!verso('psi',0,1.2)){st.eng=1;st.q=st.p=1}}
+    if(!st.op&&st.l.every(t=>t===1)){if(!verso('psi',0,1.2)){st.eng=1;st.q=st.p=1}}
     else{const r=clamp(st.fuoco,st.a,st.b);if(!muovi(dt*D,verso,r,r,true)&&st.op===null){st.eng=0;st.op=null;st.f=st.psi=0}}
-  }else if(st.eng===1){m=true;if(!verso('psi',0,1.3)){verso('f',0,1.9);if(st.f<.14)verso('p',0,2.8);if(st.p<.2)verso('q',0,1.7);if(!st.f&&!st.p&&!st.q)st.eng=0}}
+  }else if(st.eng===1){m=true;if(!verso('psi',0,1.3)){verso('f',0,1.9);if(st.f<.14)verso('p',0,2.8);if(st.p<.02)verso('q',0,1.7);if(!st.f&&!st.p&&!st.q)st.eng=0}}
   else{
     const par=st.modo==='testo'?0:1, asse=asseDi(par,st.pos);
     const cambio=(par!==st.par||(asse!==st.asse&&st.pos>0))&&!modoPronto();
@@ -446,19 +480,14 @@ const giro_=()=>((st.faccia===1&&!(st.ta===0&&st.tb===3)?st.fuoco%2:0)+st.gir)%2
 function muovi(dt,verso,ta,tb,rientra){
   const o=st.op;
   if(o){o.t=clamp(o.t+(rientra?-dt:dt)/3);if(o.t===1){st.op=null;return true}if(o.t===0){st.op=null;return false}return true}
-  const A=st.anc,lontana=A<ta?ta:A>tb?tb:A,x=Math.min(A,ta),y=Math.max(A,tb),l0=st.l.slice(),e0=st.ex.slice();let m=false;
+  const A=st.anc,lontana=A<ta?ta:A>tb?tb:A,l0=st.l.slice();let m=false;
   /* se la fascia ferma non serve piu', prima si apre la strada verso quella nuova */
-  const meta=n=>+(lontana!==A?n>=Math.min(A,lontana)&&n<Math.max(A,lontana)||n>=ta&&n<tb:n>=ta&&n<tb);
-  const va=(v,o,d)=>v<o?Math.min(o,v+dt/d):Math.max(o,v-dt/d);
-  const vista=r=>r>=Math.min(ta,lontana!==A?A:ta)&&r<=Math.max(tb,lontana!==A?A:tb);
-  for(let n=0;n<3;n++){const g=meta(n);if(l0[n]===g)continue;m=true;
-    const est=n<A?n-1:n+1,int_=n<A?n+1:n-1,haE=est>=0&&est<3,haI=n<A?int_<A:int_>=A; let via=true;
-    if(l0[n]===(g?0:1)){ // non ancora partita
-      if(g)via=!haI||l0[int_]>.5;
-      else{if(haE&&meta(est)===0&&l0[est]>.5)via=false;if(n===0&&A>0&&e0[0]>.45)via=false;if(n===2&&A<3&&e0[1]>.45)via=false}}
-    if(via)st.l[n]=va(l0[n],g,1.9)}
-  for(const[k,r,n]of[[0,0,0],[1,3,2]]){const g=+vista(r);if(e0[k]===g)continue;m=true;
-    if(g&&A!==r&&l0[n]<.6)continue;st.ex[k]=va(e0[k],g,1.25)}
+  const meta=n=>+(lontana!==A&&n>=Math.min(A,lontana)&&n<Math.max(A,lontana)||n>=ta&&n<tb);
+  for(let n=0;n<3;n++){const g=meta(n),v=l0[n];if(v===g)continue;m=true;
+    const est=n<A?n-1:n+1,int_=n<A?n+1:n-1,haE=est>=0&&est<3,haI=n<A?int_<A:int_>=A;
+    /* non ancora partita: aprendo aspetta quella interna, chiudendo quella esterna */
+    if(v===(g?0:1)&&(g?haI&&l0[int_]<.62:haE&&!meta(est)&&l0[est]>.38))continue;
+    st.l[n]=v<g?Math.min(g,v+dt/2.7):Math.max(g,v-dt/2.7)}
   if(!m&&lontana!==A){st.anc=lontana;m=true}
   let a=st.anc,b=st.anc;while(a>0&&st.l[a-1]>.5)a--;while(b<3&&st.l[b]>.5)b++;st.a=a;st.b=b;
   if(m)return true;
@@ -469,12 +498,14 @@ function chiudi(dt){const fermo=st.t.every(t=>t===0||t===1);if(fermo)st.rig.fill
 
 const nomi=[[1,'Introduzione'],[2,'Tra gli Hac'],[5,'Gli Emangloni'],[14,'La tribù degli Aravì'],[14,'Gli Omobolli'],[15,'Gli Orbusi'],[16,'In Langhedina'],[17,'Gli Omanvusi'],[17,'Le Ecoravette'],[17,'I Rocodi e i Nijidui'],[18,'Gli Arnadisi'],[18,'I Garinaveti'],[18,'I Bordeti'],[19,'I Mirni'],[19,'Mazaniti e Hulaburi'],[19,'Gli Ossopeti'],[20,'I Baulari'],[20,'I Palan'],[20,'I Vibri'],[20,'I Mastadar'],[20,'I Kalaki'],[20,'Gli Arpedri'],[21,'I Nan'],[21,'Nella penisola Assulina'],[22,'Gli Ecaliti'],[22,'Gli Urgugli'],[22,'Gli Halalà'],[22,'I Cordobi'],[23,'I Gauri'],[26,'I Nonesi e gli Oliaberi'],[26,'Murni ed Eglambi'],[27,'Gli Hiviniziki'],[29,'Dovobo, imperatore di Gran Garabagna']];
 const nomiG=[[7,'Gli Epalusi'],[11,'Nel Paese di Hebboria'],[16,'La Gabedra'],[18,'I Gulari'],[22,'I Cordobi'],[28,'La diarrea degli Urgugli']];
+/* ogni fascia porta il nome del primo popolo che vi si incontra */
+const POPOLI=['Gli Hac','Gli Aravì','Gli Arnadisi','I Nonesi'];
 function scritta(){
   const p=st.pos,F=st.modo==='testo'?19:18;
-  if(st.modo==='mappa'){const a=st.ta,b=st.tb;return a===0&&b===3?'Foglio intero':(a===b?'Fascia '+(a+1):`Fasce ${a+1}–${b+1}`)+`, ${stretto()?'':'pagine '}${2+a*8}–${9+b*8}`}
+  if(st.modo==='mappa'){const a=st.ta,b=st.tb;return a===0&&b===3?'Foglio intero':(a===b?POPOLI[a]+', ':(stretto()?'Pagine ':'Atlante, pagine '))+`${2+a*8}–${9+b*8}`}
   if(!p)return'Copertina'; if(p===F)return'Quarta di copertina';
   if(st.modo==='testo'){const h=2*p-2;return h===0?'Introduzione':h===34?'Colophon':`Pagine ${h}–${h+1}`}
-  return`Dispersione, ${p} di 17`;
+  return`Suminagashi, ${p} di 17`;
 }
 function ui(){const p0=st.pos;$('tutela').hidden=!(st.modo==='testo'?st.pos>0&&st.pos<19:st.modo==='mappa'&&st.faccia===1);
   document.body.classList.toggle('spiega',st.modo==='mappa');
@@ -540,7 +571,7 @@ function voce(i,n,lato,id,k){const b=document.createElement('button');b.innerHTM
     accendi(id)};
   $('indice').append(b)}
 const tit=t=>{const h=document.createElement('h2');h.textContent=t;$('indice').append(h)};
-tit('Labirinto');nomi.forEach(([i,n],k)=>voce(i,n,0,(k+1)*7,k));if(nomiG.length){tit('Dispersione');nomiG.forEach(([i,n],k)=>voce(i,n,1,(k+40)*4,k))}
+tit('Testi');nomi.forEach(([i,n],k)=>voce(i,n,0,(k+1)*7,k));if(nomiG.length){tit('Suminagashi');nomiG.forEach(([i,n],k)=>voce(i,n,1,(k+40)*4,k))}
 $('apri').onclick=()=>menu($('indice').hidden);
 
 /* ---------- puntatore ---------- */
@@ -628,6 +659,6 @@ function giro(dt){if(R.domElement.width<2)misura();
   if(dis){poni();if(!window.SALTA)R.render(S,cam)}
   const m=sporco||mv>.002;sporco=false;dis=false;return m}
 function ciclo(ora){const dt=Math.min(.05,(ora-prima)/1000);prima=ora;giro(dt);if(ora-ultHD>250){ultHD=ora;chiediHD(visibili())}requestAnimationFrame(ciclo)}
-window.libroProva={vista:()=>({zoom,panx,pany,yaw,gesto:gesto&&gesto.t}),lampo,perc,pan,get vel(){return vel},get anima(){return anima},st,passoA,modo,giro,visibili,chiediHD,cam,ce,co,hd,mat,imposta:o=>{if('zoom'in o)zoom=o.zoom;if('panx'in o)panx=o.panx;if('pany'in o)pany=o.pany;dis=true}};
+window.libroProva={disegna:()=>R.render(S,cam),vista:()=>({zoom,panx,pany,yaw,gesto:gesto&&gesto.t}),lampo,perc,pan,get vel(){return vel},get anima(){return anima},st,passoA,modo,giro,visibili,chiediHD,cam,ce,co,hd,mat,imposta:o=>{if('zoom'in o)zoom=o.zoom;if('panx'in o)panx=o.panx;if('pany'in o)pany=o.pany;dis=true}};
 misura();ui();attesa.then(()=>{$('carica').hidden=true;Object.assign(ce,quadro());sporco=true;aiuto();if(!window.SENZACICLO)requestAnimationFrame(t=>{prima=t;ciclo(t)})});
 }

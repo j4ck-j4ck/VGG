@@ -41,7 +41,7 @@ svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:
 #mono img{display:block;width:17px;height:15px;object-fit:contain;transform:translateY(-1px)}.scuro #mono img{filter:invert(1)}
 .spiega #marchio{display:none}
 #modi{left:20px;bottom:20px}#vista{right:20px;bottom:20px}#indicebox{right:20px;top:20px}
-#fasce{left:20px;top:20px}#fasce button{padding:0 7px}#fasce svg{width:20px}#fasce .et+span{margin-left:3px;min-width:9px}#fasce.aperto .et,#fasce:hover .et,#fasce:has(:focus-visible) .et{padding-right:2px}
+#fasce{left:20px;top:20px}#fasce.aperto .et,#fasce:hover .et,#fasce:has(:focus-visible) .et{padding-right:2px}
 #tutela{left:50%;top:62px;transform:translateX(-50%);margin:0;padding:8px 20px;width:max-content;max-width:calc(100vw - 190px);font-size:17px;line-height:1.15;font-style:italic;color:var(--soft);text-align:center;pointer-events:none}
 #passi{left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center}
 #passi button{padding:0 10px}#dove{min-width:178px;text-align:center;white-space:nowrap}
@@ -75,7 +75,7 @@ body:has(.icone :focus-visible) :is(.menu,#aiuto):not(:focus-within,.pannello){o
 body:has(.pannello:not([hidden])) :is(.menu,#aiuto):not(.pannello,:has([aria-expanded=true])){opacity:0!important;visibility:hidden;pointer-events:none;transition:opacity .28s ease .1s,visibility 0s .38s}
 /* schermi piccoli */
 @media(max-width:860px),(max-height:520px){
- .menu{padding:4px;border-radius:26px}.menu.col button{min-width:44px;min-height:42px;padding:0 10px}#fasce button{padding:0 6px}
+ .menu{padding:4px;border-radius:26px}.menu.col button{min-width:44px;min-height:42px;padding:0 10px}
  #marchio{left:12px;top:12px}#marchio button{min-height:44px;min-width:44px;padding:0 10px}#mono{top:12px}#indicebox{right:12px;top:12px}#fasce{left:12px;top:12px}
  #modi{left:12px;bottom:12px}#vista{right:12px;bottom:12px}#passi{bottom:12px}#passi button{padding:0 6px}#dove{min-width:148px;font-size:18px}
  #indice{right:12px;top:72px;width:min(340px,calc(100vw - 24px));padding:12px 8px}#indice button{padding:0 14px 0 36px}
@@ -85,7 +85,7 @@ body:has(.pannello:not([hidden])) :is(.menu,#aiuto):not(.pannello,:has([aria-exp
 @media(max-width:600px) and (orientation:portrait){#tesi img:not(:first-of-type,:last-of-type){width:840px;max-width:none}#tesi div{justify-items:start}}
 /* telefono in orizzontale */
 @media(max-height:520px){
- .menu.col button{min-height:38px;min-width:42px;padding:0 9px}#fasce button{padding:0 5px}.menu{padding:3px}
+ .menu.col button{min-height:38px;min-width:42px;padding:0 9px}.menu{padding:3px}
  #modi{flex-direction:row;left:8px;bottom:8px}#modi button{width:auto}#fasce{left:8px;top:8px}#vista{right:8px;bottom:8px}#marchio{left:8px;top:8px}#marchio button{min-height:40px;min-width:40px;padding:0 8px}#mono{top:8px}#tutela{left:calc(50% + 24px);top:7px;transform:none}#indicebox{right:8px;top:8px}
  #modi button:not(.nome):not(:hover):not(:focus-visible) .et{max-width:0;opacity:0;padding:0}
  #passi{bottom:8px}#passi button{min-height:38px}#storia{left:66px;top:8px;max-height:calc(100vh - 16px)}#indice{right:64px;top:8px;max-height:calc(100vh - 16px)}#aiuto{bottom:60px}
@@ -122,19 +122,19 @@ body:has(.pannello:not([hidden])) :is(.menu,#aiuto):not(.pannello,:has([aria-exp
 <p id="aiuto" role="status"></p>
 <p id="tutela" class="menu" hidden>Testi oscurati a tutela del diritto d’autore</p>
 <div id="fasce" class="menu col icone" role="group" aria-label="Fasce aperte" hidden>
- <button data-r="0" aria-label="Fascia 1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9.5h19v5h-19zM7.2 9.5v5M12 9.5v5M16.8 9.5v5"/></svg><span class="et">Fascia</span><span>1</span></button>
- <button data-r="1" aria-label="Fascia 2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9.5h19v5h-19zM7.2 9.5v5M12 9.5v5M16.8 9.5v5"/></svg><span class="et">Fascia</span><span>2</span></button>
- <button data-r="2" aria-label="Fascia 3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9.5h19v5h-19zM7.2 9.5v5M12 9.5v5M16.8 9.5v5"/></svg><span class="et">Fascia</span><span>3</span></button>
- <button data-r="3" aria-label="Fascia 4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9.5h19v5h-19zM7.2 9.5v5M12 9.5v5M16.8 9.5v5"/></svg><span class="et">Fascia</span><span>4</span></button>
+ <button data-r="0" aria-label="Gli Hac, fascia 1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 9.5h17"/><path d="M3.500 13.9h17"/><path d="M3.500 18.3h17"/><rect x="2.5" y="3.1" width="19" height="4" rx=".8" fill="currentColor"/></svg><span class="et">Gli Hac</span></button>
+ <button data-r="1" aria-label="Gli Aravì, fascia 2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 5.1h17"/><path d="M3.500 13.9h17"/><path d="M3.500 18.3h17"/><rect x="2.5" y="7.5" width="19" height="4" rx=".8" fill="currentColor"/></svg><span class="et">Gli Aravì</span></button>
+ <button data-r="2" aria-label="Gli Arnadisi, fascia 3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 5.1h17"/><path d="M3.500 9.5h17"/><path d="M3.500 18.3h17"/><rect x="2.5" y="11.9" width="19" height="4" rx=".8" fill="currentColor"/></svg><span class="et">Gli Arnadisi</span></button>
+ <button data-r="3" aria-label="I Nonesi, fascia 4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 5.1h17"/><path d="M3.500 9.5h17"/><path d="M3.500 13.9h17"/><rect x="2.5" y="16.3" width="19" height="4" rx=".8" fill="currentColor"/></svg><span class="et">I Nonesi</span></button>
 </div>
 <div id="modi" class="menu col icone" role="group" aria-label="Sezioni">
- <button data-m="testo" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 10h12M4 14h16M4 18h9"/></svg><span class="et">Labirinto</span></button>
- <button data-m="grafica" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 20.5c6 .8 9.5-1.5 7.800-5.5S8 7.5 13 6.5" stroke-width="1.9" stroke-dasharray="3 3.3"/><path d="m15.5 3 6 6M21.5 3l-6 6" stroke-width="2"/></svg><span class="et">Dispersione</span></button>
+ <button data-m="testo" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 10h12M4 14h16M4 18h9"/></svg><span class="et">Testi</span></button>
+ <button data-m="grafica" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 20.5c6 .8 9.5-1.5 7.800-5.5S8 7.5 13 6.5" stroke-width="1.9" stroke-dasharray="3 3.3"/><path d="m15.5 3 6 6M21.5 3l-6 6" stroke-width="2"/></svg><span class="et">Suminagashi</span></button>
  <button data-m="mappa" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5M15 6.5V20"/></svg><span class="et">Atlante</span></button>
 </div>
 <div id="passi" class="menu"><button id="ind" aria-label="Indietro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg></button><span id="dove" aria-live="polite"></span><button id="ava" aria-label="Avanti"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg></button></div>
 <div id="vista" class="menu col icone" role="group" aria-label="Funzioni">
- <button id="disp" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9.5h19v5h-19zM7.2 9.5v5M12 9.5v5M16.8 9.5v5"/></svg><span class="et">Apri la fascia</span></button>
+ <button id="disp" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9.5h19v5h-19zM7.2 9.5v5M12 9.5v5M16.8 9.5v5"/></svg><span class="et">Apri nell’Atlante</span></button>
  <button id="perc" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 14 7.5-8.5 3 2.700L12 16.5l-3.5.5zM4 20h13"/></svg><span class="et">Evidenzia la lettura</span></button>
  <button id="ruota" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.300-5.400M19.5 3.5v4h-4"/></svg><span class="et">Ruota</span></button>
  <button id="gira" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M9 7 4 9v7l5 2zM15 7l5 2v7l-5 2z"/></svg><span class="et">Volta</span></button>
@@ -142,5 +142,5 @@ body:has(.pannello:not([hidden])) :is(.menu,#aiuto):not(.pannello,:has([aria-exp
 </div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="percorso.js?v=cbfaf128"></script>
-<script src="libro.js?v=01a29134"></script>
+<script src="libro.js?v=c506b82f"></script>
 </body></html>
