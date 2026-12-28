@@ -131,8 +131,9 @@ const fogli=[[[0]],[[0,1]]];
 for(let i=1;i<35;i+=2)fogli[0].push([i,i+1]); fogli[0].push([35]);
 for(let i=2;i<36;i+=2)fogli[1].push([i,i+1]);
 const st={modo:'testo',pos:0,mpos:{testo:0,grafica:0},faccia:0, par:0,asse:'L',t:Array(19).fill(0),q:0,p:0,f:0,psi:0,eng:0,a:0,b:0,op:null,ta:0,tb:3,fuoco:0,gir:0,l:[1,1,1],k:[0,0,0,0],off:[0,0,0,0],anc:0,v:[],nb:0,chiude:false,rig:Array(19).fill(false)};
-/* il prototipo voltato col dito: phi = quanto e' inclinato, mira = dove va quando si lascia */
-const capo={on:false,mano:false,phi:0,v:0,dito:0,mira:0,girato:false,tilt:0,io:false},centro={mx:0,my:0,lx:1,ly:1,r:1,bz:0,suolo:0},asseV=new THREE.Vector3(1,0,0);
+/* il prototipo in mano: q = com'e' girato, qT = dove lo porta il dito. fase: mano, torna (si posa), rotola (gira finche' e' di taglio, poi si posa) */
+const capo={on:false,fase:'',q:new THREE.Quaternion(),qT:new THREE.Quaternion(),da:new THREE.Quaternion(),d:0,v:0,verso:1,io:false},centro={mx:0,my:0,lx:1,ly:1,r:1,bz:0,suolo:0},asseV=new THREE.Vector3(1,0,0);
+const fermoQ=new THREE.Quaternion(),mezzoGiro=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),Math.PI),qa=new THREE.Quaternion(),va=new THREE.Vector3(),vb=new THREE.Vector3();
 let presa=null,sporco=true,vel=1,velM=1,anima=false,comando=0; const vc={x:0,y:0,z:0,d:0,yaw:0,pit:0};
 const asseDi=(par,pos)=>{if(!par)return'L';const h=2*pos-1;return h===9||h===25?'B':h===17?'T':'R'};
 const quanti=()=>fogli[st.par].length;
@@ -191,17 +192,17 @@ const bomba=f=>{const o=clamp((f-PI/2)/(PI/2-RES));return 7*o*o*(1-o)};
 /* Un gesto in due tempi: il pacchetto si alza tutto insieme fino a meta', poi le pieghe si aprono una dopo l'altra.
    s = posto nella fila (0 la prima); la prima raccoglie la velocita' del pacchetto, cosi' non c'e' sosta */
 function onda(u,s,alto,basso_,P1,LL){
-  if(u<=P1){const x=clamp(u/P1);return basso_+(PI/2-basso_)*x*x*(1.5-.5*x)}
-  const y=clamp((u-P1-(1-P1-LL)*s)/LL),v=1.5*LL/P1*clamp(1-s*5);
+  if(u<=P1){const x=clamp(u/P1);return basso_+(PI/2-basso_)*x*x*(2.4-1.4*x)}
+  const y=clamp((u-P1-(1-P1-LL)*s)/LL),v=.6*LL/P1*clamp(1-s*5);
   return PI/2+(alto-PI/2)*clamp((y*y*y-2*y*y+y)*v+y*y*(3-2*y));
 }
 const spess=f=>f<=PI/2?1:Math.max(0,1-(f-PI/2)/(PI/2-RES)), ombraP=f=>clamp(1-2.4*Math.abs(Math.cos(f)))*Math.sin(f);
 /* posto di ogni tenda lungo il nastro: fascia 1 dalla copertina, poi 2, 3 e 4; le due pagine di ogni svolta si muovono insieme */
-const posto=(r,m)=>(r===0?4-m:r===1?4+m:r===2?10-m:10+m)/14;
+const posto=(r,m)=>(4-m)/4; // le quattro fasce insieme: le pieghe restano allineate e nessuna pagina finisce davanti alle altre
 function preparaMappa(){
   const c={ah:onda(st.p,0,PI-RES,0,.3,.42)},AV=[0,1].map(s=>onda(st.q,s,PI,0,.34,.52));
   c.F=[];c.X=[];
-  for(let r=0;r<4;r++){const F=[],X=[];let x=0;for(let k=0;k<10;k++){const a=c.ah<=PI/2?c.ah:onda(st.p,posto(r,Math.min(k>>1,r===1||r===2?3:4)),PI-RES,0,.3,.42);F.push(a);X.push(x);x+=W*Math.cos(PI-a)+T*spess(a)}c.F.push(F);c.X.push(X)}
+  for(let r=0;r<4;r++){const F=[],X=[];let x=0;for(let k=0;k<10;k++){const a=c.ah<=PI/2?c.ah:onda(st.p,posto(r,k>>1),PI-RES,0,.3,.42);F.push(a);X.push(x);x+=W*Math.cos(PI-a)+T*spess(a)}c.F.push(F);c.X.push(X)}
   /* le svolte 9|10, 17|18, 25|26 restano unite: ogni fascia si appoggia alla precedente */
   const s1=c.X[0][0]-c.X[1][0],s2=s1+c.X[1][7]-c.X[2][7],s3=s2+c.X[2][0]-c.X[3][0];[0,s1,s2,s3].forEach((s,r)=>{for(let k=0;k<10;k++)c.X[r][k]+=s+W+.5*T});
   c.AV=AV;c.WV=AV.map(a=>a<=PI/2?1:Math.sin(a));c.AY=[0,2*H*Math.max(0,-Math.cos(AV[0]))];
@@ -345,7 +346,7 @@ function voltacarta(c){
   const u=c.fu,B=.6,ds=c.L/CN;c.th=[];c.cx=[0];c.cz=[0];
   for(let n=0;n<=CN;n++)c.th.push(PI*smooth(clamp(u*(1+B)-B*n/CN)));
   for(let n=0;n<CN;n++){const h=(c.th[n]+c.th[n+1])/2;c.cx.push(c.cx[n]+Math.cos(h)*ds);c.cz.push(c.cz[n]-Math.sin(h)*ds)}
-  const m=(Math.min(...c.cx)+Math.max(...c.cx))/2,g=Math.min(...c.cz);c.cx=c.cx.map(v=>v-m);c.cz=c.cz.map(v=>v-g);
+  const m=c.cx.reduce((a,b)=>a+b)/c.cx.length,g=Math.min(...c.cz);c.cx=c.cx.map(v=>v-m);c.cz=c.cz.map(v=>v-g);
 }
 function posa(fn,c,i,X,Y){
   fn(c,i,X,Y); let x=P[0]-c.mx,y=P[1]-c.my,z=P[2]+P[8],nx=P[3],ny=P[4],nz=P[5];
@@ -399,39 +400,47 @@ function aggiorna(){
   Object.assign(centro,{mx:(ax+bx)/2,my:(ay+by)/2,lx:bx-ax,ly:by-ay,r:Math.hypot(bx-ax,by-ay)/2+(bz-suolo)*1.1+2,bz,suolo});
   ampio=Math.max(bx-ax,by-ay);illumina();
 }
-/* inclina il leporello attorno al suo centro; e' il piano a scendere, non il foglio a salire. Poi luci e ombre */
+/* gira il leporello attorno al suo centro; e' il piano a scendere, non il foglio a salire. Poi luci e ombre */
 function illumina(){
-  const{mx,my,lx,ly}=centro,a=capo.tilt,s=(Math.abs(asseV.z)*lx+Math.abs(asseV.x)*ly)/2*Math.abs(Math.sin(a)),suolo=centro.suolo-s,r=centro.r+2.2*s,alt=centro.bz+s-suolo,alto=smooth((alt-1.5)/26);
-  gruppo.quaternion.setFromAxisAngle(asseV,a);gruppo.position.set(mx,0,-my).applyQuaternion(gruppo.quaternion).multiplyScalar(-1);gruppo.position.x+=mx;gruppo.position.z-=my;
+  const{mx,my,lx,ly}=centro,lz=(centro.bz-centro.suolo)/2,zc=centro.suolo+lz,e=new THREE.Matrix4().makeRotationFromQuaternion(capo.q).elements,
+    mezza=Math.abs(e[1])*lx/2+Math.abs(e[5])*lz+Math.abs(e[9])*ly/2,s=Math.max(0,mezza-lz),suolo=centro.suolo-s,r=centro.r+2.2*s,alt=centro.bz+s-suolo,alto=smooth((alt-1.5)/26);
+  gruppo.quaternion.copy(capo.q);gruppo.position.set(mx,zc,-my).applyQuaternion(capo.q).multiplyScalar(-1).add(va.set(mx,zc,-my));
   pav.position.y=suolo;pavMat.opacity=ombraBase*(1-.62*alto)*(1-.88*smooth((alt-22)/60));
   for(const l of luci){const sc=l.shadow.camera;l.target.position.set(mx,suolo,-my);l.position.set(mx+r*l.userData.a,suolo+r*1.7,-my+r*l.userData.b);
     sc.left=sc.bottom=-r;sc.right=sc.top=r;sc.near=.1;sc.far=r*4;sc.updateProjectionMatrix();
     l.shadow.radius=clamp(150/r,1.6,7)*(1+1.6*alto);l.shadow.bias=-.0004;l.shadow.normalBias=.014*r/20}
   R.shadowMap.needsUpdate=true;
 }
-/* passa all'altra faccia senza animazione: succede nell'istante in cui il foglio e' di taglio e non si vede.
-   Atlante: fronte e retro. Libro chiuso: copertina e quarta. Libro aperto: Testi e Suminagashi, alla stessa altezza */
+const chiuso=()=>st.modo!=='mappa'&&(st.pos===0||st.pos===quanti()),
+  disteso=()=>st.modo==='mappa'&&st.ta===0&&st.tb===3&&!st.k.some(k=>k>0); // qui le due facce sono lo stesso identico oggetto
+/* passa alla modalita' della faccia opposta. Atlante: fronte e retro. Libro chiuso: copertina e quarta. Libro aperto: Testi e Suminagashi, alla stessa altezza */
 function altraFaccia(){
   const x0=centro.mx,y0=centro.my;
   if(st.modo==='mappa'){st.faccia=1-st.faccia;st.f=st.faccia;st.psi=giro_();panx=-panx}
   else{const F=quanti();
     if(st.pos===0||st.pos===F)st.pos=st.pos?0:F;
-    else{const p=capo.da??st.pos;st.mpos[st.modo]=st.pos;capo.da=st.pos;st.modo=st.modo==='testo'?'grafica':'testo';st.par=st.modo==='testo'?0:1;st.pos=clamp(p,1,quanti()-1)}
+    else{st.mpos[st.modo]=st.pos;st.modo=st.modo==='testo'?'grafica':'testo';st.par=st.modo==='testo'?0:1;st.pos=clamp(st.pos,1,quanti()-1)}
     st.asse=asseDi(st.par,st.pos);for(let j=0;j<st.t.length;j++)st.t[j]=j<st.pos?1:0;st.rig.fill(false);st.v.length=0;st.blocco=st.chiude=false;st.nb=st.pos}
   capovolto=false;capo.io=true;cambia();capo.io=false;aggiorna();ce.x+=centro.mx-x0;ce.y+=centro.my-y0;
 }
-const mollaV=verso=>{const s=Math.sign(capo.girato||!capo.mano?capo.phi:capo.dito);capo.mano=false;capo.mira=verso?s*PI:0};
+const destra=()=>{asseV.setFromMatrixColumn(cam.matrixWorld,0);asseV.y=0;return asseV.normalize()},
+  suV=()=>vb.set(0,1,0).applyQuaternion(capo.q), // verso dove guarda la faccia di sopra
+  rovescio=()=>suV().dot(va.copy(cam.position).sub(vb.clone().set(centro.mx,0,-centro.my)))<0;
+/* si posa: parte dalla posizione esatta in cui e' stato lasciato e arriva dritto, senza salti */
+function posati(v){capo.fase='torna';capo.da.copy(capo.q);if(capo.da.w<0)capo.da.set(-capo.da.x,-capo.da.y,-capo.da.z,-capo.da.w);capo.d=1;capo.v=-Math.min(5,Math.abs(v||0))/Math.max(.6,2*Math.acos(clamp(capo.da.w)))}
+function lascia(volta,v,verso){
+  if(!volta){posati(0);return}
+  if(chiuso()||disteso()){altraFaccia();capo.q.multiply(mezzoGiro);posati(v);return} // stesso oggetto, visto dall'altra parte: non cambia nulla sullo schermo
+  capo.fase='rotola';capo.verso=verso||1;capo.v=clamp(Math.abs(v||0),.3,7)}
 function giraCapo(dt){
   if(!capo.on)return false;
-  if(capo.mano){const p=capo.phi;capo.phi=lerp(p,capo.dito,1-Math.exp(-dt*24));capo.v=dt>0?(capo.phi-p)/dt:0}
-  else{const om=quieto?40:5.4*Math.sqrt(vel),d=capo.phi-capo.mira,e=Math.exp(-om*dt),t=(capo.v+om*d)*dt;capo.v=(capo.v-om*t)*e;capo.phi=capo.mira+(d+t)*e;
-    if(Math.abs(capo.phi-capo.mira)<.003&&Math.abs(capo.v)<.03){capo.phi=capo.mira;capo.on=false}}
-  asseV.setFromMatrixColumn(cam.matrixWorld,0);asseV.y=0;asseV.normalize();
-  /* la normale del foglio guarda ancora la camera? */
-  const c=Math.cos(capo.phi),s=Math.sin(capo.phi),gir=c*cam.position.y+s*(-asseV.z*(cam.position.x-centro.mx)+asseV.x*(cam.position.z+centro.my))<0;
-  if(gir!==capo.girato){capo.girato=gir;altraFaccia()}
-  capo.tilt=capo.girato?capo.phi-Math.sign(capo.phi)*PI:capo.phi;
-  if(!capo.on){capo.phi=capo.tilt=capo.v=0;capo.girato=false;capo.da=undefined}
+  if(capo.fase==='mano')capo.q.slerp(capo.qT,1-Math.exp(-dt*24));
+  else if(capo.fase==='rotola'){
+    const prima=rovescio();capo.v+=(7-capo.v)*(1-Math.exp(-dt*4));capo.q.premultiply(qa.setFromAxisAngle(destra(),capo.verso*capo.v*dt));
+    if(rovescio()!==prima){altraFaccia();if(!prima)capo.q.premultiply(qa.setFromAxisAngle(destra(),-capo.verso*PI));posati(capo.v)}
+  }else{const om=quieto?40:3.6*Math.sqrt(vel),e=Math.exp(-om*dt),t=(capo.v+om*capo.d)*dt;capo.v=(capo.v-om*t)*e;capo.d=(capo.d+t)*e;
+    capo.q.copy(capo.da).slerp(fermoQ,1-capo.d);
+    if(Math.abs(capo.d)<.0008&&Math.abs(capo.v)<.004){capo.on=false;capo.fase='';capo.q.identity()}}
   illumina();return true}
 let ampio=20,ombraBase=.34;
 
@@ -457,7 +466,7 @@ function visibili(){
   if(st.modo!=='mappa'&&!inMappa()){
     const F=fogli[st.par],p=st.pos,l=[],h=p?F[p-1].at(-1):-1;
     if(!p)l.push('b0');else if(p===F.length)l.push('b35');else{const s=st.par?'b':'f';l.push(s+h,s+(h+1));for(const d of[2,3,-1,-2])if(h+d>=0&&h+d<N)l.push(s+(h+d));}
-    return l;
+    for(const n of['b0','b35'])if(!l.includes(n))l.push(n);return l;
   }
   if(st.eng===1&&(st.q<1||st.p<.98)||st.op)return[];
   const l=[];for(let i=0;i<N;i++){const a=pan[i].pos,k=((G/2)*V+G/2)*3;v3.set(a[k],a[k+1],a[k+2]);const d=v3.distanceTo(cam.position);v3.project(cam);
@@ -491,7 +500,7 @@ function quadro(){ // inquadratura di partenza per ogni stato
   const v=Math.sin(PI*st.f);
   return{x,y,z:0,d:dd*(1+.78*v+.34*(st.eng===2?Math.max(0,...st.k.map(k=>Math.sin(PI*k))):0)),yaw:ya-(st.op?.07*Math.sin(PI*st.op.t):0),pit:p};
 }
-function mira(){const q=quadro();co.x=q.x+panx;co.y=q.y+pany;co.d=q.d/zoom*(1+.16*Math.abs(Math.sin(capo.phi)));co.yaw=q.yaw+yaw;co.pit=clamp(pit??(q.pit+.25*smooth((zoom-1)/1.4)),.18,1.55)}
+function mira(){const q=quadro();co.x=q.x+panx;co.y=q.y+pany;co.d=q.d/zoom*(1+(capo.on?.16*Math.sqrt(1-clamp(suV().y*vb.y))+(st.modo==='mappa'?.5:.1)*Math.abs(va.set(1,0,0).applyQuaternion(capo.q).z):0));co.yaw=q.yaw+yaw;co.pit=clamp(pit??(q.pit+.25*smooth((zoom-1)/1.4)),.18,1.55)}
 function centra(){zoom=1;panx=pany=0;pit=null} // intero e al centro, senza perdere la rotazione scelta
 function azzera(){centra();yaw=0}
 /* giri completi tolti insieme a bersaglio e camera, cosi' non si riavvolge mai */
@@ -598,7 +607,7 @@ function ui(){const p0=st.pos;$('tutela').hidden=!(st.modo==='testo'?st.pos>0&&s
 }
 function avviso(t){const a=$('aiuto');a.style.opacity=1;a.textContent=t;clearTimeout(aiuto.h);aiuto.h=setTimeout(()=>a.style.opacity=0,6500)}
 function aiuto(){avviso(st.modo==='mappa'?'Trascina lo sfondo di lato per ruotare il leporello, in verticale per voltarlo':'Trascina una pagina per sfogliare, lo sfondo di lato per ruotare, in verticale per voltare')}
-function cambia(){if(capo.on&&!capo.io)mollaV(capo.girato);ui();dis=true;sporco=true}
+function cambia(){if(capo.on&&!capo.io){posati(0);if(gesto&&gesto.t==='volta')gesto=null}ui();dis=true;sporco=true}
 function passoA(p){const F=st.modo==='testo'?19:18;p=clamp(p,0,F);if(capovolto){capovolto=false;yaw=0;dis=true}if(p===st.pos)return;
   const a=asseDi(+(st.modo!=='testo'),st.pos||1),b=asseDi(+(st.modo!=='testo'),p||1);st.pos=p;panx=pany=0;if(a!==b)centra();cambia();}
 const rigaDi=p=>riga(clamp(2*p-2,0,35));
@@ -673,10 +682,10 @@ function suFoglio(p){if(!p)return false;const m=st.eng===2,a=m?primo[st.a]:0,b=m
 function angolo(e){v3.set(ce.x,.3,-ce.y).project(cam);const x=e.clientX-(v3.x+1)/2*innerWidth,y=(e.clientY-(1-v3.y)/2*innerHeight)/Math.max(.5,Math.sin(ce.pit));return Math.hypot(x,y)<30?null:Math.atan2(y,x)}
 const quota=(p)=>{const A=st.asse;return A==='L'?p.x:A==='R'?W-p.x:A==='B'?p.y:H-p.y};
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);dita.set(e.pointerId,e);menu(false);
-  if(dita.size===2){rilascia(true);if(gesto&&gesto.t==='volta')mollaV(capo.girato);const[a,b]=[...dita.values()];gesto={t:'pizzico',d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),z:zoom,mx:(a.clientX+b.clientX)/2,my:(a.clientY+b.clientY)/2,a:Math.atan2(b.clientY-a.clientY,b.clientX-a.clientX)};return}
+  if(dita.size===2){rilascia(true);if(gesto&&gesto.t==='volta')posati(0);const[a,b]=[...dita.values()];gesto={t:'pizzico',d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),z:zoom,mx:(a.clientX+b.clientX)/2,my:(a.clientY+b.clientY)/2,a:Math.atan2(b.clientY-a.clientY,b.clientX-a.clientX)};return}
   /* durante un movimento il clic sul foglio lo accelera soltanto */
   const p=punta(e),z=zona(p),orb=e.button===2||e.shiftKey,dentro=st.modo==='mappa'||inMappa()?suFoglio(p):z!==0;
-  if(capo.on&&!orb){capo.mano=true;capo.dito=capo.phi;gesto={t:'volta',b:capo.phi,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,vy:0,ora:e.timeStamp};return}
+  if(capo.on&&!orb){prendi(e);return}
   if(anima&&!presa&&!orb&&dentro){velM=4;gesto={t:'corri'};return}
   gesto={t:orb?'orbita':ingrandito()?'sposta':!dentro?'ruota':z?'foglio':'sposta',an:angolo(e),y0a:yaw,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,z,p};
   if(gesto.t==='foglio'&&modoFermo()){
@@ -684,6 +693,7 @@ cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);dita.set
     if(stesso&&(st.pos>0||asseDi(st.par,1)===st.asse)){const s=Math.max(3,Math.abs(quota(p)));gesto.j=z>0?st.pos:st.pos-1;gesto.s=s}
   }
   cv.classList.add('trascina')});
+function prendi(e){if(!capo.on)capo.q.identity();capo.on=true;capo.fase='mano';capo.qT.copy(capo.q);gesto={t:'volta',x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,vy:0,tot:0,ora:e.timeStamp}}
 const modoFermo=()=>!inMappa()&&st.t.every((t,j)=>t===(j<st.pos?1:0));
 cv.addEventListener('pointermove',e=>{
   if(!gesto){cv.classList.toggle('su',!!zona(punta(e))&&!ingrandito());return}
@@ -694,8 +704,10 @@ cv.addEventListener('pointermove',e=>{
   if(Math.hypot(e.clientX-gesto.x0,e.clientY-gesto.y0)>6)gesto.mosso=true; if(!gesto.mosso)return;
   if(gesto.t==='orbita'){yaw-=dx*.005;pit=clamp((pit??co.pit)+dy*.004,.18,1.55);dis=true}
   else if(gesto.t==='ruota'&&!gesto.via&&!anima&&!presa&&Math.abs(e.clientY-gesto.y0)>1.15*Math.abs(e.clientX-gesto.x0)){ // in verticale si volta
-    capo.on=capo.mano=true;capo.phi=capo.dito=capo.v=0;Object.assign(gesto,{t:'volta',b:0,y0:e.clientY,vy:0,ora:e.timeStamp})}
-  else if(gesto.t==='volta'){const t=Math.max(1,e.timeStamp-gesto.ora);gesto.ora=e.timeStamp;gesto.vy=lerp(gesto.vy,dy/t,.6);capo.dito=clamp(gesto.b+(e.clientY-gesto.y0)*PI/(innerHeight*.6),-PI,PI);dis=true}
+    prendi(e)}
+  else if(gesto.t==='volta'){const t=Math.max(1,e.timeStamp-gesto.ora),k=PI/(innerHeight*.6);gesto.ora=e.timeStamp;gesto.vy=lerp(gesto.vy,dy/t,.6);gesto.tot+=dy;
+    /* come una sfera sotto il dito: in verticale si solleva, di lato gira */
+    capo.qT.premultiply(qa.setFromAxisAngle(destra(),dy*k)).premultiply(qa.setFromAxisAngle(va.setFromMatrixColumn(cam.matrixWorld,1).normalize(),dx*k)).normalize();dis=true}
   else if(gesto.t==='ruota'){if(!gesto.via){gesto.via=true;centra();capovolto=false}
     const a=angolo(e);if(a!==null&&gesto.an!==null){const d=a-gesto.an;yaw+=Math.atan2(Math.sin(d),Math.cos(d))}if(a!==null)gesto.an=a;dis=true}
   else if(gesto.t==='sposta'){trasla(dx,dy);dis=true}
@@ -720,7 +732,8 @@ function su(e){dita.delete(e.pointerId);cv.classList.remove('trascina');if(!gest
   if(gesto.t==='ruota'&&gesto.mosso){const d=yaw-gesto.y0a;yaw=Math.round(gesto.y0a/(PI/2))*(PI/2)+Math.sign(d)*Math.floor(Math.abs(d)/(PI/2)+2/3)*(PI/2);normale();comando=1.2;dis=true}
   else if(gesto.t==='sposta'&&gesto.mosso)assesta();
   /* voltato abbastanza, o con un colpo deciso: si passa di la'. Altrimenti torna com'era */
-  if(gesto.t==='volta'){const p=capo.dito,fermo=e.timeStamp-gesto.ora>90;mollaV(e.type==='pointerup'&&(Math.abs(p)>1.05||!fermo&&Math.abs(p)>.3&&Math.abs(gesto.vy)>.42&&Math.sign(gesto.vy)===Math.sign(p)))}
+  if(gesto.t==='volta'){capo.q.copy(capo.qT);const y=suV().y,fermo=e.timeStamp-gesto.ora>90,v=fermo?0:gesto.vy,verso=Math.sign(v||gesto.tot)||1;
+    lascia(e.type==='pointerup'&&(y<.5||y<.955&&Math.abs(v)>.42),v*1000*PI/(innerHeight*.6),verso)}
   if(gesto.t==='foglio'){if(presa)rilascia();else{const d=Math.abs(e.clientX-gesto.x0)+Math.abs(e.clientY-gesto.y0);if(e.type==='pointerup'&&(d<8||d>30))passoA(st.pos+gesto.z)}}
   else if((gesto.t==='sposta'||gesto.t==='ruota')&&!gesto.mosso&&perc.on&&perc.filo>0&&perc.av<1&&perc.corre<6)perc.corre=6;
   else if(gesto.t==='sposta'&&!gesto.mosso&&e.type==='pointerup'){const n=Date.now();if(n-(su.u||0)<350){const q=quadro();if(!ingrandito()&&gesto.p){panx=gesto.p.x-q.x;pany=gesto.p.y-q.y;zoom=5}else centra();dis=true;su.u=0}else su.u=n}
