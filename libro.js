@@ -2,7 +2,7 @@
    0-1 primo risguardo (0 porta la copertina), 2-33 pagine, 34-35 secondo risguardo (35 porta la quarta).
    Unita' di misura: centimetri. x a destra, y verso l'alto del libro, z fuori dal tavolo. */
 {
-const W=17,H=23.5,N=36,T=.034,PI=Math.PI;
+const W=17,H=23.5,N=36,T=.05,PI=Math.PI;
 const $=id=>document.getElementById(id);
 const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, smooth=t=>{t=clamp(t);return t*t*(3-2*t)}, ease=t=>{t=clamp(t);return .5-.5*Math.cos(Math.PI*t)};
 const quieto=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -51,6 +51,19 @@ for(let i=0;i<N;i++){
   m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.userData.i=i;S.add(m);pan.push({m,pos,nor,col,g,arco:[.32,-.4,.18,.44,-.22,.36,-.46,.12,.4,-.3][(i<10?i-2:i<18?17-i:i<26?i-18:33-i)+2]});
 }
 
+/* il taglio della carta: mezzo millimetro, da lontano, e' meno di un pixel. Un filo color carta corre lungo i bordi
+   e si accende solo quando la pagina e' vista di taglio, cosi' non sparisce mai */
+const tagli=(()=>{const q=[];for(let j=0;j<G;j++)for(const z of[0,G])q.push([j,z],[j+1,z],[z,j],[z,j+1]);
+  const n=N*q.length,p=new Float32Array(n*3),r=new Float32Array(n*3),t=new Float32Array(n*3),g=new THREE.BufferGeometry();
+  for(let i=0;i<N;i++)for(let j=0;j<q.length;j++)t.set(i<2||i>33?[.36,.29,.22]:[.70,.67,.59],(i*q.length+j)*3);
+  g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('normal',new THREE.BufferAttribute(r,3));g.setAttribute('tinta',new THREE.BufferAttribute(t,3));
+  const m=new THREE.LineSegments(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,
+    vertexShader:'attribute vec3 tinta;varying vec3 vT,vN,vP;void main(){vT=tinta;vN=normalMatrix*normal;vec4 p=modelViewMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*p;gl_Position.z-=.00003*gl_Position.w;}',
+    fragmentShader:'varying vec3 vT,vN,vP;void main(){float a=1.-smoothstep(.05,.2,abs(dot(normalize(vN),normalize(vP))));if(a<.01)discard;gl_FragColor=vec4(vT,a);}'}));
+  m.frustumCulled=false;m.renderOrder=1;S.add(m);const M=V*V*3;
+  return()=>{let o=0;for(const{pos,nor}of pan)for(const[a,b]of q){const k=(b*V+a)*3;for(let c=0;c<3;c++,o++){p[o]=(pos[k+c]+pos[k+c+M])/2;r[o]=nor[k+c+M]}}
+    g.attributes.position.needsUpdate=g.attributes.normal.needsUpdate=true}})();
+
 /* ---------- percorso del testo ----------
    Colori campionati dalla grafica: il rosso corallo per le parole, il nero delle macchie per il filo a china.
    I paragrafi sono i limiti del labirinto (sagome tinte), il filo e' l'ordine di lettura. */
@@ -86,7 +99,7 @@ const testa=new THREE.Mesh(new THREE.CircleGeometry(1,28),new THREE.MeshBasicMat
 let ultimoC=null;
 function stendiFilo(){
   if(!ultimoC||!FN)return;const{c,f}=ultimoC,L=perc.largo=clamp(ce.d*.00115,.045,.5),a0=st.eng===2?primo[st.a]:0,b0=st.eng===2?ultimo[st.b]:35;
-  for(let i=0;i<FN;i++){const k=i*4;posa(f,c,FD[k],W*(1-FD[k+1]/2000),H*FD[k+2]/2000);const q=i*3,o=T*.46+.035;fc[q]=P[0]-P[3]*o;fc[q+1]=P[2]-P[5]*o;fc[q+2]=-(P[1]-P[4]*o)}
+  for(let i=0;i<FN;i++){const k=i*4;posa(f,c,FD[k],W*(1-FD[k+1]/2000),H*FD[k+2]/2000);const q=i*3,o=T*.49+.035;fc[q]=P[0]-P[3]*o;fc[q+1]=P[2]-P[5]*o;fc[q+2]=-(P[1]-P[4]*o)}
   for(let i=0;i<FN;i++){const p=Math.max(0,i-1)*3,n=Math.min(FN-1,i+1)*3,q=i*3,pg=FD[i*4];let tx=fc[n]-fc[p],tz=fc[n+2]-fc[p+2];const l=Math.hypot(tx,tz)||1;
     const w=(pg<a0||pg>b0)?0:Math.max(L*.12,L*.72*pres[i])/l,wa=w*(.86+.28*caso(i)),wb=w*(.86+.28*caso(i+9001));
     fp[i*6]=fc[q]-tz*wa;fp[i*6+1]=fc[q+1];fp[i*6+2]=fc[q+2]+tx*wa;fp[i*6+3]=fc[q]+tz*wb;fp[i*6+4]=fc[q+1];fp[i*6+5]=fc[q+2]-tx*wb}
@@ -363,7 +376,7 @@ function cuci(){
   }
 }
 function aggiorna(){
-  const mp=inMappa(), f0=st.eng===1?mappa:fasce, c=mp?preparaPosa(f0,st.eng===1?preparaMappa():preparaFasce()):preparaLibro(), fn=mp?(c,i,X,Y)=>posa(f0,c,i,X,Y):libro, n=V*V, h0=T*.46;
+  const mp=inMappa(), f0=st.eng===1?mappa:fasce, c=mp?preparaPosa(f0,st.eng===1?preparaMappa():preparaFasce()):preparaLibro(), fn=mp?(c,i,X,Y)=>posa(f0,c,i,X,Y):libro, n=V*V, h0=T*.49;
   ultimoC=mp?{c,f:f0}:null; const suolo=mp&&c.suolo||0;pav.position.y=suolo;
   let ax=1e9,bx=-1e9,ay=1e9,by=-1e9,bz=0;
   for(let i=0;i<N;i++){const{pos,nor,col,g}=pan[i];
@@ -378,8 +391,9 @@ function aggiorna(){
     if(!mp)g.attributes.position.needsUpdate=g.attributes.normal.needsUpdate=g.attributes.color.needsUpdate=true; g.boundingSphere=null;
   }
   if(mp){cuci();for(const p of pan)p.g.attributes.position.needsUpdate=p.g.attributes.normal.needsUpdate=p.g.attributes.color.needsUpdate=true}
+  tagli();
   const mx=(ax+bx)/2,my=(ay+by)/2,r=Math.hypot(bx-ax,by-ay)/2+(bz-suolo)*1.1+2,alto=smooth((bz-suolo-1.5)/26);
-  pavMat.opacity=ombraBase*(1-.62*alto)*(1-.6*smooth((bz-suolo-26)/70));
+  pavMat.opacity=ombraBase*(1-.62*alto)*(1-.88*smooth((bz-suolo-22)/60));
   for(const l of luci){const sc=l.shadow.camera;l.target.position.set(mx,suolo,-my);l.position.set(mx+r*l.userData.a,suolo+r*1.7,-my+r*l.userData.b);
     sc.left=sc.bottom=-r;sc.right=sc.top=r;sc.near=.1;sc.far=r*4;sc.updateProjectionMatrix();
     l.shadow.radius=clamp(150/r,1.6,7)*(1+1.6*alto);l.shadow.bias=-.0004;l.shadow.normalBias=.014*r/20}
@@ -545,7 +559,7 @@ function ui(){const p0=st.pos;$('tutela').hidden=!(st.modo==='testo'?st.pos>0&&s
   document.body.classList.toggle('spiega',st.modo==='mappa');
   document.querySelectorAll('#modi button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===st.modo));
   const mp=st.modo==='mappa';$('dove').textContent=scritta();$('fasce').hidden=$('gira').hidden=$('ruota').hidden=$('perc').hidden=!mp;$('perc').setAttribute('aria-pressed',perc.on);$('disp').hidden=st.modo!=='testo'||p0===0||p0===19;
-  document.querySelectorAll('#fasce [data-r]').forEach(b=>b.setAttribute('aria-pressed',accesa(+b.dataset.r)));$('intero').disabled=[0,1,2,3].every(accesa);
+  document.querySelectorAll('#fasce [data-r]').forEach(b=>b.setAttribute('aria-pressed',accesa(+b.dataset.r)));$('intero').setAttribute('aria-pressed',[0,1,2,3].every(accesa));
   $('ind').firstElementChild.style.transform=mp?'':'rotate(-90deg)';$('ava').firstElementChild.style.transform=mp?'rotate(180deg)':'rotate(90deg)';$('ind').disabled=mp?st.ta===0:st.pos===0;$('ava').disabled=mp?st.tb===3:st.pos===(st.modo==='testo'?19:18);
 }
 function avviso(t){const a=$('aiuto');a.style.opacity=1;a.textContent=t;clearTimeout(aiuto.h);aiuto.h=setTimeout(()=>a.style.opacity=0,6500)}
@@ -564,7 +578,7 @@ function apriFasce(a,b,f){a=clamp(a,0,3);b=clamp(b,a,3);st.ta=a;st.tb=b;st.off=[
 const scorri=d=>{const a=st.ta+d,b=st.tb+d;if(a<0||b>3)return;apriFasce(a,b,d>0?b:a)};
 const avanti=d=>st.modo==='mappa'?scorri(d):passoA(st.pos+d);
 $('ava').onclick=()=>avanti(1);$('ind').onclick=()=>avanti(-1);
-$('disp').onclick=()=>modo('mappa',rigaDi(st.pos));
+$('disp').onclick=()=>{const r=rigaDi(st.pos);modo('mappa');st.fuoco=r};
 /* ogni parallelo si accende e si spegne da solo; con due clic resta soltanto quello */
 document.querySelectorAll('#fasce [data-r]').forEach(b=>{const r=+b.dataset.r;
   b.onclick=()=>{const s=[0,1,2,3].filter(q=>q===r?!accesa(q):accesa(q));if(!s.length)return;const a=s[0],z=s.at(-1),off=[0,1,2,3].map(q=>+(q>a&&q<z&&!s.includes(q)));
