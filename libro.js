@@ -370,17 +370,34 @@ function preparaPosa(fn,c){
 const inMappa=()=>st.eng>0;
 /* ogni pagina e' unita alla successiva: di lato, o sopra e sotto alle tre svolte. I due bordi si incontrano a meta' strada e la carta li segue dolcemente */
 const molla=passo.map(t=>Math.pow(1-t,4));
-function cuci(){
+/* c: libro sfogliato. Il leporello e' un foglio solo, quindi anche mentre una pagina gira resta attaccata a quella accanto.
+   Il foglio in volo conserva forma e spessore: e' la pagina ferma a seguirlo vicino alla piega. Da fermo non si tocca nulla, e il taglio tiene i suoi colori */
+function cuci(c){
+  const volo=j=>{const t=st.t[j]||0;return t>0&&t<1&&!st.rig[j]&&!st.blocco?smooth(Math.min(1,t*(1-t)*9)):0};
+  /* tutti i fogli in volo nascono dalla stessa linea, come un ventaglio, alla quota della pila piu' alta: ognuno si sposta tutto intero.
+     Le pagine ferme accanto li raggiungono, ma solo alzandosi o sporgendosi verso la piega: la pila non si schiaccia e non arretra */
+  const V2=V*V*3,fuori=[],perVerticale=st.asse==='B'||st.asse==='T'; // conta solo la piega attorno a cui si gira
+  if(c){const rad={},volano=[],ferme=[],pt=(j,k)=>[0,1,2].map(z=>(pan[j].pos[k*3+z]+pan[j].pos[k*3+V2+z])/2);
+    for(let i=0;i<N-1;i++){const a=c.fo[i],b=c.fo[i+1];if(a===b)continue;const va=volo(a),vb=volo(b);if(!va&&!vb)continue;
+      const sv=i===9||i===17||i===25;if(sv!==perVerticale)continue;const y0=i===17?G:0,m=G/2,ia=t=>sv?(y0?G-t:t)*V+m:m*V+t,ib=t=>sv?(y0?G-t:t)*V+G-m:m*V+G-t;
+      const lato=(j,x0,p,v)=>{if(v){if(!rad[j]){rad[j]={v,l:[]};volano.push(j)}rad[j].l.push({i:x0?i+1:i,sv,y0,x0,p})}};
+      const A=pt(i,ia(0)),B=pt(i+1,ib(0));lato(a,0,A,va);lato(b,G,B,vb);
+      if(va&&vb)continue;const F=va?B:A,I=va?pt(i+1,ib(4)):pt(i,ia(4)),x=F[0]-I[0],z=F[2]-I[2],l=Math.hypot(x,z)||1;fuori[i]=[x/l,z/l];ferme.push({p:F,o:fuori[i],dopo:!!va})}
+    if(volano.length&&ferme.length){const n=ferme.length,R=[0,1,2].map(k=>k===1?Math.max(...ferme.map(f=>f.p[1])):ferme.reduce((s,f)=>s+f.p[k],0)/n),o=ferme[0].dopo?ferme[0].o.map(v=>-v):ferme[0].o; // o: verso le pagine successive
+      volano.sort((a,b)=>a-b).forEach((j,m)=>{const{v,l}=rad[j],k=(m-(volano.length-1)/2)*2*T,M=[0,1,2].map(z=>l.reduce((s,e)=>s+e.p[z],0)/l.length),d=[R[0]+o[0]*k-M[0],R[1]-M[1],R[2]+o[1]*k-M[2]].map(x=>x*v);
+        d[perVerticale?0:2]=0;if(Math.hypot(...d)>2.5)return;
+        for(const{i,sv,y0,x0}of l){const A=pan[i].pos;for(let t=0;t<V&&molla[t]>=.002;t++)for(let e=0;e<V;e++){const p=(sv?(y0?G-t:t)*V+e:e*V+(x0?G-t:t))*3;for(const L of[0,V2])for(let z=0;z<3;z++)A[p+L+z]+=d[z]*molla[t]}}})}}
   const M=V*V,D=[0,0,0];
   for(let i=0;i<N-1;i++){
-    const sv=i===9||i===17||i===25,y0=i===17?G:0,A=pan[i].pos,B=pan[i+1].pos;
+    const sv=i===9||i===17||i===25,y0=i===17?G:0,A=pan[i].pos,B=pan[i+1].pos;let fA=1,fB=1,stretta=false;
+    if(c){if(c.fo[i]===c.fo[i+1]||sv!==perVerticale)continue;const va=volo(c.fo[i]),vb=volo(c.fo[i+1]);if(!(va+vb))continue;stretta=!!(va&&vb);const m=Math.max(va,vb)*2/(va+vb);fA=vb*m;fB=va*m}
     for(let e=0;e<V;e++){
       const a=(sv?y0*V+e:e*V)*3,b=(sv?y0*V+G-e:e*V+G)*3;let q=0;
       for(let k=0;k<3;k++){D[k]=(B[b+k]+B[b+k+M*3]-A[a+k]-A[a+k+M*3])/4;q+=D[k]*D[k]}
-      if(q<1e-7||q>4)continue;
-      for(let t=0;t<V;t++){const f=molla[t];if(f<.002)break;
+      if(q<1e-7||q>4||stretta&&q>.01)continue;const pz=c?1-smooth(clamp(Math.sqrt(q)-1)):1,sporge=c&&fuori[i]?+((fA>fB?1:-1)*(D[0]*fuori[i][0]+D[2]*fuori[i][1])>0):1;
+      for(let t=0;t<V;t++){const f=molla[t]*pz;if(molla[t]<.002)break;
         const p=(sv?(y0?G-t:t)*V+e:e*V+t)*3,r=(sv?(y0?G-t:t)*V+G-e:e*V+G-t)*3;
-        for(let k=0;k<3;k++){const d=D[k]*f;A[p+k]+=d;A[p+k+M*3]+=d;B[r+k]-=d;B[r+k+M*3]-=d}}
+        for(let k=0;k<3;k++){const d=D[k]*f;const u=!c?[d*fA,-d*fB]:k===1?(d>0?[d*fA,0]:[0,-d*fB]):fuori[i]?[d*fA*sporge,-d*fB*sporge]:[d*fA,-d*fB];A[p+k]+=u[0];A[p+k+M*3]+=u[0];B[r+k]+=u[1];B[r+k+M*3]+=u[1]}}
     }
   }
 }
@@ -399,6 +416,7 @@ function aggiorna(){
     }
     if(!mp)g.attributes.position.needsUpdate=g.attributes.normal.needsUpdate=g.attributes.color.needsUpdate=true; g.boundingSphere=null;
   }
+  if(!mp)cuci(c);
   if(mp){cuci();for(const p of pan)p.g.attributes.position.needsUpdate=p.g.attributes.normal.needsUpdate=p.g.attributes.color.needsUpdate=true}
   tagli();
   Object.assign(centro,{mx:(ax+bx)/2,my:(ay+by)/2,lx:bx-ax,ly:by-ay,r:Math.hypot(bx-ax,by-ay)/2+(bz-suolo)*1.1+2,bz,suolo});
